@@ -1,0 +1,130 @@
+# Dyna Prix — dossier de reprise du développement
+
+Dernière mise à jour documentaire : 28/11/2026.
+Ce fichier est un point de départ pour toute nouvelle conversation de développement. Le code du dépôt reste la source de vérité : relire les fichiers concernés avant toute modification. Mettre à jour ce document après chaque évolution importante.
+
+## 1. Dépôt et environnement
+
+- GitHub : https://github.com/oreaweb/dyna-prix — branche main.
+- Site cible : https://dynacad.carrefour.com/* (session Dynacad existante).
+- Deux userscripts JavaScript indépendants, exécutés par Tampermonkey à document-idle, sans grant spécifique. Pas de compilation nécessaire.
+- Environnement mobile de référence : Microsoft Edge Android avec Tampermonkey. Ne pas supposer que Chrome Android ou Samsung Internet permettent la même installation.
+- L'expérience Android Studio / APK a été abandonnée pour le moment à la demande de l'utilisateur. Continuer avec Tampermonkey, sauf demande explicite contraire.
+- Interface en français, adaptée aux téléphones, boutons facilement accessibles.
+
+| Fichier | Version constatée au 28/11/2026 |
+| --- | --- |
+| dyna-prix.user.js | 0.8.54 |
+| dyna-reception.user.js | 0.4.22 |
+| stats/app.js | 0.6.1 |
+
+Installation/mise à jour :
+- Prix : https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
+- Réception : https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-reception.user.js
+- Stats : https://oreaweb.github.io/dyna-prix/stats/
+
+## 2. Dyna Prix
+
+Script dyna-prix.user.js. Interface construite dans openApp(), conteneur dynaprix-app et panneau dp-panel. Lanceur addLauncher().
+
+### Fonctionnalités
+- Recherche par EAN ou libellé, résultats et sélection de produit.
+- Prix d'achat HT, TVA, majoration configurable (35 % par défaut), calcul du prix TTC proposé : achat HT × (1 + TVA/100) × (1 + majoration/100). Ne pas confondre majoration sur coût et taux de marge sur vente.
+- Options d'arrondi, copie rapide, historique, contrôle DLC, alertes d'anomalies produit, ouverture du produit dans Dynacad.
+- Affichage du code-barres EAN-13 en SVG, contrôle de la clé via ean13Bits().
+- Scan caméra, flash si disponible, bip et vibration selon réglages.
+- Importation de photo et prise de photo native, validées par l'utilisateur.
+- Identification du magasin à partir de la session Dynacad et recherche de son nom.
+- Mode diagnostic avec copie et effacement du journal.
+
+### Scanner : décisions à conserver
+- startScanner() utilise BarcodeDetector (EAN-13, EAN-8, UPC-A, UPC-E selon formats supportés) et getUserMedia avec video: { facingMode: { ideal: "environment" } }, audio: false.
+- Détection vidéo toutes les 350 ms, garde busy pour éviter les lectures simultanées. Après détection numérique, remplir dp-ean, émettre input, arrêter la caméra, jouer le feedback, compter le scan et lancer searchProduct().
+- stopScanner() libère les pistes et arrête le timer. Flash conditionné aux capacités du périphérique, préférence mémorisée.
+- Certains téléphones donnent une image floue dans le navigateur malgré une bonne caméra native. En v0.8.50, essai de résolution idéale 1920×1080, 24/30 fps et autofocus continu : aucun gain constaté par l'utilisateur. Réglages retirés en v0.8.51. Ne pas réintroduire sans raison/test.
+- Les boutons dp-photo et dp-photo-camera ouvrent respectivement un input file image/* et un input file image/* avec capture=environment. Le navigateur décide de l'interface native.
+- scanPhoto(file) utilise createImageBitmap ou Image avec URL objet, puis canvas (image entière limitée à 2400 px, 1400 px, puis recadrage central limité à 2000 px). Lecture locale par BarcodeDetector, aucun envoi de photo à un serveur. Libérer bitmap/URL. Recherche automatique si succès. Si échec, message et saisie manuelle possible.
+- L'import photo ne constitue pas un décodeur indépendant de BarcodeDetector : si cette API est absente, la lecture photo est également indisponible. Pas de bibliothèque de secours actuellement.
+- L'utilisateur a confirmé que la prise de photo et l'import fonctionnent parfaitement ; préserver ces fonctions.
+
+### Session, stockage et diagnostic
+- getSiteEan(), getStoreName(), getCookie(), searchProduct() : consulter le code avant de modifier les appels Dynacad.
+- Endpoints observés : /api/authenticate, /api/stores/search?size=2, /api/products/search. Authentification via session existante et XSRF ; ne jamais enregistrer les valeurs des cookies ou jetons dans les logs/documentation.
+- Récupération sur HTTP 401 : mémorisation de la recherche, rechargement et reprise automatique après stabilisation Dynacad ; garde contre boucle de rechargement.
+- Clés de stockage : dynaprix-margin, dynaprix-history, dynaprix-settings, dynaprix-torch, dynaprix-auth-recovery, dynaprix_diagnostic.
+- Réglages par défaut : vibration=true, sound=false, history=true, dlcControl=false, diagnostic=false, rounding="none", quickCopy=false.
+- diagnosticLog() n'écrit que si diagnostic actif. Depuis 0.8.53, date et heure locales fr-FR : JJ/MM/AAAA HH:mm:ss — message. Les anciennes entrées ne sont pas converties.
+- Exemple de diagnostic : demande d'authentification, présence/absence XSRF (jamais sa valeur), statut HTTP, recherche EAN/libellé, récupération 401.
+
+## 3. Dyna Réception
+
+Script dyna-reception.user.js, indépendant de Prix. Lanceur launcher(), interface open(), conteneur dr-app.
+- Charge les commandes du magasin, filtre par statut et date de livraison, agrège les articles attendus.
+- Contrôle par EAN saisi/scanné, quantités, corrections, articles non prévus, rapport des manquants/excédents/conformes.
+- Fonctions clés : loadOrders(), renderDates(), loadDate(), render(), add(), applyQty(), editQty(), qtyPanel(), showReport(), start(), stop().
+- Recherche des articles inattendus via findProduct() et /api/products/search ; commandes via /api/stores/{site}/orders?orderStatus=VALUED.
+- Progression locale par magasin/statut/date : dynareception|{site}|{statut}|{date}, saveProgress()/restoreProgress().
+- Synchronisation Supabase : table reception_operations, syncWrite()/syncPull(), identifiants d'opération uniques ; polling 3 secondes quand l'interface est ouverte avec date sélectionnée. Relire le code pour la sémantique exacte des corrections/réinitialisations avant de toucher à la synchronisation.
+- Ne pas modifier Réception lorsqu'une demande porte seulement sur Prix. L'import photo de Prix n'a pas été porté dans Réception.
+
+## 4. Mise à jour Tampermonkey (les deux scripts)
+
+- dynaCheckUpdate() vérifie le @version distant sur GitHub raw avec cache-busting, à l'ouverture et périodiquement (5 minutes). Comparaison numérique des segments.
+- Bannière ambre si version plus récente, bouton « Mettre à jour maintenant ».
+- Le bouton utilise window.open(DYNA_SCRIPT_URL,"_blank","noopener,noreferrer"). Tampermonkey affiche sa confirmation ; l'utilisateur clique sur « Mettre à jour » puis revient sur l'onglet Dynacad si nécessaire.
+- Écouteurs blur/focus/visibilitychange : détecter le départ puis le retour visible (garde 800 ms), sauvegarder l'état, recharger après 700 ms ; nettoyage après 10 minutes.
+- Prix : sessionStorage dynaprix|after-update (requête, résultat affiché, majoration, défilement), saveUpdateState()/restoreUpdateState().
+- Réception : sessionStorage dynareception|after-update (date, statut, saisie, rapport). Réouverture après rechargement. Caméra non redémarrée automatiquement.
+- Limite : le retour déclenche le rechargement sans vérifier que la mise à jour a réellement été confirmée.
+- Ne pas tenter de forcer le retour automatique à l'onglet Dynacad : window.focus() (Prix 0.8.44 / Réception 0.4.20) et navigation même onglet location.assign (Prix 0.8.47/48) n'ont pas fonctionné correctement sur Edge Android. Retour au mécanisme fiable en Prix 0.8.49. L'utilisateur accepte le retour manuel.
+- Préserver les instructions de la bannière expliquant la confirmation et le retour manuel.
+
+## 5. Dyna Stats et Supabase
+
+- Tableau de bord GitHub Pages : https://oreaweb.github.io/dyna-prix/stats/
+- stats/app.js, version 0.6.1. Projet Supabase utilisé par les scripts et le tableau de bord.
+- Événements envoyés à dyna_stats_events via REST, stat(event), avec outil, version et identifiant de terminal ; vérifier le schéma réel avant modification.
+- Identifiant UUID local partagé entre les deux scripts sur la même origine : localStorage dyna|stats_terminal_id. Affichage du code court : 8 premiers caractères en majuscules dans le pied de page et dans Stats. Conserver l'UUID complet pour la télémétrie.
+- Stats : authentification Google, vérification du compte autorisé, périodes prédéfinies/personnalisées, comparaison période précédente, filtres Prix/Réception, KPI, activité journalière/horaire/hebdomadaire, terminaux actifs, versions et alias de terminaux.
+- RPC dyna_stats_summary_range et dyna_stats_activity_range ; consulter stats/app.js pour les autres requêtes et paramètres.
+- Fuseau de reporting Europe/Paris. Le taux de réussite des recherches est une estimation, pas une mesure exacte.
+- Ne pas recopier les identifiants personnels, clés, cookies ou jetons dans ce document. Ne jamais exposer de clé service_role dans le frontend. Vérifier les politiques RLS et autorisations serveur avant tout changement Supabase ; la vérification frontend seule ne constitue pas une protection serveur.
+- Les migrations et politiques de la base n'ont pas été auditées lors de cette rédaction. Ne pas supposer leur état ni modifier la base sans vérification.
+
+## 6. Procédure obligatoire pour chaque publication
+
+1. Lire le fichier actuel sur GitHub (main), relever sa version et son SHA. Ne jamais partir uniquement d'un ancien extrait de conversation.
+2. Modifier uniquement le périmètre demandé ; conserver les fonctions validées et les autres applications.
+3. Vérifier les remplacements, relire le diff, vérifier la syntaxe JavaScript (node --check si disponible) et tester autant que possible avant publication. Distinguer tests réalisés et tests restant à faire sur téléphone.
+4. Incrémenter le numéro de version du script concerné. Dans chaque userscript, quatre emplacements à synchroniser : métadonnée @version, version de télémétrie, constante DYNA_SCRIPT_VERSION, version visible dans l'interface.
+5. **IMPÉRATIF : actualiser aussi la date ET l'heure de publication affichées dans l'interface, au fuseau Europe/Paris, au format JJ/MM/AAAA HHhMM.** Ne pas reprendre une ancienne date. Vérifier l'heure réelle, ne pas l'inventer. Cela s'applique aussi aux versions de test sans modification fonctionnelle. Plusieurs oublis ont déjà été signalés.
+6. Si demande de version de test : modifier seulement les quatre marqueurs de version et la date/heure, sans changement fonctionnel.
+7. Publier sur GitHub avec un message explicite, SHA courant pour éviter les écrasements concurrents. Relire le fichier publié et vérifier les marqueurs. Pour Stats, vérifier son propre mécanisme de version/cache avant publication.
+8. Indiquer à l'utilisateur la version publiée, les changements, les éventuelles limites et tests non réalisés. Ne pas annoncer une publication si le commit a échoué.
+9. Actualiser DEVELOPPEMENT.md lorsque les fonctionnalités, décisions ou procédures évoluent ; maintenir le tableau des versions à jour.
+
+### Tests de non-régression conseillés
+- Prix : recherche EAN/libellé, résultat unique/multiple/absent, calcul TVA/majoration/arrondi, historique, copie, DLC, SVG EAN, diagnostic date/heure, récupération 401.
+- Scanner Prix : caméra arrière, flash, arrêt, lecture vidéo, import galerie et prise native, image illisible, recherche automatique, absence de BarcodeDetector.
+- Réception : choix statut/date, quantité et correction, inattendu, rapport, persistance, synchronisation entre terminaux (sur données de test autorisées).
+- Mise à jour : bannière, confirmation Tampermonkey, retour manuel, rechargement, restauration de l'état.
+- Stats : connexion autorisée, filtres, périodes, code terminal identique aux scripts, télémétrie et version.
+
+## 7. Historique récent et état de reprise
+
+- Prix 0.8.49 : restauration du mécanisme de mise à jour fiable.
+- Prix 0.8.50 : réglages caméra expérimentaux et ajout des deux boutons photo.
+- Prix 0.8.51 : retour aux anciens réglages caméra, conservation de la lecture photo validée.
+- Prix 0.8.52 : version de test sans changement fonctionnel.
+- Prix 0.8.53 : ajout de la date dans le journal diagnostic.
+- Prix 0.8.54 : correction de la date/heure affichées de version (13/10/2026 14h32 dans le code).
+- Réception 0.4.22 : mécanisme de mise à jour conservé, pas de modification lors des évolutions Prix ci-dessus.
+- Pas de chantier fonctionnel supplémentaire demandé à la date de rédaction. Problème de netteté sur certains appareils non résolu en vidéo ; solution photo validée.
+- Ce dossier est établi à partir des scripts et du tableau de bord lus sur GitHub, ainsi que des décisions de développement connues. Il ne constitue pas un audit exhaustif de chaque branche, migration ou historique Git, ni une validation sur appareil réel.
+
+## 8. Reprendre dans une autre conversation
+
+Message conseillé :
+> On reprend le développement de Dyna Prix / Dyna Réception / Dyna Stats. Consulte le dépôt GitHub oreaweb/dyna-prix, lis DEVELOPPEMENT.md puis les fichiers concernés dans leur version actuelle. Respecte les décisions techniques et la procédure de publication, notamment la date et l'heure de chaque version.
+
+Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessible. Ne pas lancer de modification fonctionnelle sans demande correspondante.
