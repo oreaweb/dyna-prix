@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.6 |
+| dyna-prix.user.js | 0.9.7 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.0 |
 
@@ -175,3 +175,7 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - Graphique SVG en escalier, chargé seulement à l'ouverture de l'historique. Sélecteur 6 mois (défaut), 1 an, Tout depuis le premier prix enregistré ; minimum, maximum, dernier prix. La courbe commence au premier prix connu ou au début de la période avec le prix en vigueur à cette date, sans données inventées.
 - API dyna-cash v2 : action history_page authentifiée comme get/save/verify ; pagination par curseur ID décroissant, 250 entrées par appel, sans limite globale de 100. Les actions existantes gardent leur format et limite. Migration 20261129152250_dyna_cash_history_pagination.sql. Liste complète sous le graphique, défilement limité en hauteur.
 - Tests : compilation JavaScript et modèle de graphique sur les trois périodes, zéro et historique vide ; pagination SQL de 301 entrées et révocation, transaction annulée. Test HTTP et rendu Dynacad sur téléphone à confirmer. Dyna Stats et Réception inchangées.
+
+## 16. Dyna Prix v0.9.7 — lisibilité du prix caisse
+
+- Suppression de l’écart caisse / proposé du bloc principal ; suppression du calcul d’écart devenu inutile. Prix caisse agrandi de 21 à 32 px, gras, sans retour à la ligne. Date et couleur de vérification, détail, historique et graphique conservés. API et autres outils inchangés.
