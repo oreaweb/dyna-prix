@@ -10,7 +10,7 @@ Deno.serve(async (req: Request) => {
  const raw=await req.text();if(raw.length>8192)return respond({message:"Requête trop grande"},413);
  const data=JSON.parse(raw); if(!data||typeof data!=="object"||Array.isArray(data))return respond({message:"Requête invalide"},400);
  const action=data.action;
- const admin=["admin_stores","admin_store","admin_code","admin_terminals","admin_revoke","admin_prices","admin_history"];
+ const admin=["admin_stores","admin_store","admin_code","admin_reveal_code","admin_terminals","admin_revoke","admin_prices","admin_history"];
  if(!admin.includes(action)&&!["enroll","get","save","verify","history_page"].includes(action))return respond({message:"Action inconnue"},400);
  const url=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
  if(!url||!key)return respond({message:"Service indisponible"},503);
