@@ -1,7 +1,7 @@
 (()=>{"use strict";
   const URL="https://npgxpdcedhmouhduphte.supabase.co";
   const KEY="sb_publishable_F03AVvc9_J9CiMDzrPKDzQ_wczs5Zfp";
-  const VERSION="0.7.0";
+  const VERSION="0.7.1";
   let token="";
   let refreshToken="";
   const STORE="dyna_stats_google_session";
@@ -144,14 +144,14 @@
       body.textContent="Chargement des magasins…";
       try{
         const stores=await cashAdmin("admin_stores");if(!active()||my!==epoch)return;
-        body.innerHTML='<div style="font-size:13px;color:#627086;margin-bottom:8px">Créez un magasin, autorisez les terminaux à l’aide du code et consultez les prix et leur historique.</div><label>Magasin <select id="ds-cash-site" style="display:block;width:100%;padding:8px;margin:5px 0"><option value="">Nouveau magasin…</option>'+stores.map(s=>'<option value="'+esc(s.site_ean)+'">'+esc(s.name)+' — '+esc(s.site_ean)+(s.enabled?'':' (désactivé)')+' · '+Number(s.prices)+' prix</option>').join("")+'</select></label><form id="ds-cash-store" style="display:grid;gap:7px;margin:8px 0"><label>EAN magasin <input id="ds-cash-ean" required pattern="[0-9]{8,14}" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;padding:8px"></label><label>Nom du magasin <input id="ds-cash-name" required maxlength="150" style="display:block;width:100%;box-sizing:border-box;padding:8px"></label><label><input id="ds-cash-enabled" type="checkbox" checked> Suivi autorisé pour le magasin</label><button '+btn+'>Enregistrer le magasin</button></form><div id="ds-cash-code" style="overflow-wrap:anywhere;margin:8px 0"></div><div id="ds-cash-msg" role="status" style="margin:8px 0"></div><div id="ds-cash-manage" style="display:none"><button id="ds-cash-rotate" '+btn+'>Générer un nouveau code</button><button id="ds-cash-term-refresh" '+btn+'>Actualiser les terminaux</button><div id="ds-cash-terminals" style="margin:8px 0"></div><h4>Prix enregistrés</h4><form id="ds-cash-search" style="display:flex;gap:6px;flex-wrap:wrap"><input id="ds-cash-filter" inputmode="numeric" pattern="[0-9]{8,14}" placeholder="EAN article (facultatif)" style="min-width:0;flex:1;padding:8px"><button '+btn+'>Rechercher</button></form><div id="ds-cash-prices" style="margin-top:8px"></div><div id="ds-cash-history"></div></div>';
+        body.innerHTML='<div style="font-size:13px;color:#627086;margin-bottom:8px">Créez un magasin, autorisez les terminaux à l’aide du code et consultez les prix et leur historique.</div><label>Magasin <select id="ds-cash-site" style="display:block;width:100%;padding:8px;margin:5px 0"><option value="">Nouveau magasin…</option>'+stores.map(s=>'<option value="'+esc(s.site_ean)+'">'+esc(s.name)+' — '+esc(s.site_ean)+(s.enabled?'':' (désactivé)')+' · '+Number(s.prices)+' prix</option>').join("")+'</select></label><form id="ds-cash-store" style="display:grid;gap:7px;margin:8px 0"><label>EAN magasin <input id="ds-cash-ean" required pattern="[0-9]{8,14}" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;padding:8px"></label><label>Nom du magasin <input id="ds-cash-name" required maxlength="150" style="display:block;width:100%;box-sizing:border-box;padding:8px"></label><label><input id="ds-cash-enabled" type="checkbox" checked> Suivi autorisé pour le magasin</label><button '+btn+'>Enregistrer le magasin</button></form><div id="ds-cash-code" style="overflow-wrap:anywhere;margin:8px 0"></div><div id="ds-cash-msg" role="status" style="margin:8px 0"></div><div id="ds-cash-manage" style="display:none"><button id="ds-cash-rotate" '+btn+'>Modifier le code d’association</button><form id="ds-cash-code-form" hidden style="margin:8px 0;padding:10px;border:1px solid #d7dde6;border-radius:8px"><label style="display:block"><input type="radio" name="ds-cash-code-mode" value="custom" checked> Choisir mon propre code</label><label style="display:block;margin:6px 0"><input type="radio" name="ds-cash-code-mode" value="random"> Générer un code aléatoire</label><div id="ds-cash-custom-wrap"><label>Nouveau code <input id="ds-cash-custom" type="password" minlength="8" maxlength="64" autocomplete="new-password" autocapitalize="off" spellcheck="false" style="display:block;width:100%;box-sizing:border-box;padding:8px;margin:4px 0"></label><small>8 à 64 caractères. Majuscules, minuscules, chiffres et caractères spéciaux autorisés.</small></div><p style="font-size:12px;color:#627086">L’ancien code sera invalidé. Les terminaux déjà associés restent actifs.</p><button id="ds-cash-code-save" '+btn+'>Enregistrer le nouveau code</button> <button type="button" id="ds-cash-code-cancel" '+btn+'>Annuler</button></form><button id="ds-cash-term-refresh" '+btn+'>Actualiser les terminaux</button><div id="ds-cash-terminals" style="margin:8px 0"></div><h4>Prix enregistrés</h4><form id="ds-cash-search" style="display:flex;gap:6px;flex-wrap:wrap"><input id="ds-cash-filter" inputmode="numeric" pattern="[0-9]{8,14}" placeholder="EAN article (facultatif)" style="min-width:0;flex:1;padding:8px"><button '+btn+'>Rechercher</button></form><div id="ds-cash-prices" style="margin-top:8px"></div><div id="ds-cash-history"></div></div>';
         const find=id=>body.querySelector("#ds-cash-"+id),select=find("site"),form=find("store");
         select.value=selected;
         function selectStore(){
           const s=stores.find(x=>x.site_ean===select.value);
           find("ean").value=s?.site_ean||"";find("ean").readOnly=!!s;
           find("name").value=s?.name||"";find("enabled").checked=s?s.enabled:true;
-          find("manage").style.display=s?"block":"none";find("terminals").textContent="";find("prices").textContent="";find("history").textContent="";find("filter").value="";showCode("");msg("");
+          find("manage").style.display=s?"block":"none";find("terminals").textContent="";find("prices").textContent="";find("history").textContent="";find("filter").value="";find("code-form").hidden=true;find("custom").value="";showCode("");msg("");
           if(s){loadTerminals();loadPrices()}
         }
         async function act(button,action){
@@ -182,7 +182,18 @@
           ev.preventDefault();const site=find("ean").value.trim(),name=find("name").value.trim(),enabled=find("enabled").checked;
           act(form.querySelector("button"),async()=>{const r=await cashAdmin("admin_store",{site_ean:site,name,enabled});await render(site,r.code||"");msg("Magasin enregistré.")});
         };
-        find("rotate").onclick=()=>{const site=select.value;if(site&&confirm("Générer un nouveau code ? L'ancien code ne permettra plus d'associer de nouveaux terminaux. Les terminaux déjà associés restent actifs."))act(find("rotate"),async()=>{const r=await cashAdmin("admin_code",{site_ean:site});if(active()&&my===epoch&&select.value===site){showCode(r.code);msg("Nouveau code généré.")}})};
+        const codeForm=find("code-form"), custom=find("custom"), mode=()=>codeForm.querySelector('input[name="ds-cash-code-mode"]:checked').value;
+        const syncMode=()=>{const own=mode()==="custom";find("custom-wrap").hidden=!own;custom.required=own;if(!own)custom.value="";};
+        codeForm.querySelectorAll('input[name="ds-cash-code-mode"]').forEach(x=>x.onchange=syncMode);
+        find("rotate").onclick=()=>{if(!select.value)return;codeForm.hidden=false;codeForm.querySelector('input[value="custom"]').checked=true;custom.value="";syncMode();custom.focus()};
+        find("code-cancel").onclick=()=>{codeForm.hidden=true;custom.value=""};
+        codeForm.onsubmit=ev=>{
+          ev.preventDefault();const site=select.value, own=mode()==="custom", code=custom.value.trim();
+          if(!site)return;
+          if(own&&(Array.from(code).length<8||Array.from(code).length>64)){msg("Le code doit contenir 8 à 64 caractères.",true);return}
+          if(!confirm("Modifier le code d’association ? L’ancien code sera invalidé, mais les terminaux déjà associés resteront actifs."))return;
+          act(find("code-save"),async()=>{const r=await cashAdmin("admin_code",{site_ean:site,...(own?{code}:{})});if(active()&&my===epoch&&select.value===site){custom.value="";codeForm.hidden=true;showCode(r.code);msg("Nouveau code enregistré.")}});
+        };
         find("term-refresh").onclick=loadTerminals;find("search").onsubmit=ev=>{ev.preventDefault();loadPrices()};
         selectStore();if(code)showCode(code);
       }catch(e){if(active()&&my===epoch){body.innerHTML='<p style="color:#b00020">'+esc(e.message)+'</p><button '+btn+'>Réessayer</button>';body.querySelector("button").onclick=()=>render()}}

@@ -30,6 +30,8 @@ Deno.serve(async (req: Request) => {
   if(body.code==="P0001"||body.code==="22P02")return respond({message:body.code==="P0001"?body.message:"Données invalides"},400);
   return respond({message:"Service prix caisse indisponible"},503);
  }
+ if(action==="enroll"&&body?.error==="association_refused")return respond({message:"Code d'association incorrect"},401);
+ if(action==="enroll"&&body?.error==="enrollment_rate_limit")return respond({message:"Trop de tentatives. Réessayez dans une minute."},429);
  return respond(body);
  }catch(_){return respond({message:"Requête invalide ou service indisponible"},400)}
 });

@@ -14,9 +14,9 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.7 |
+| dyna-prix.user.js | 0.9.8 |
 | dyna-reception.user.js | 0.4.22 |
-| stats/app.js | 0.7.0 |
+| stats/app.js | 0.7.1 |
 
 Installation/mise à jour :
 - Prix : https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
@@ -179,3 +179,10 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 ## 16. Dyna Prix v0.9.7 — lisibilité du prix caisse
 
 - Suppression de l’écart caisse / proposé du bloc principal ; suppression du calcul d’écart devenu inutile. Prix caisse agrandi de 21 à 32 px, gras, sans retour à la ligne. Date et couleur de vérification, détail, historique et graphique conservés. API et autres outils inchangés.
+
+## 17. Codes d’association personnalisés — Dyna Prix v0.9.8 / Stats v0.7.1 / API v3
+
+- Dans Stats, « Modifier le code d’association » permet de choisir un code de 8 à 64 caractères (sensible à la casse, espaces aux extrémités retirés) ou de générer un code aléatoire. Les anciens codes aléatoires restent compatibles ; le renouvellement invalide l’ancien code sans révoquer les terminaux. Les codes personnalisés sont préhachés SHA-256 puis bcrypt ; jamais stockés en clair.
+- Limite de 10 échecs par magasin sur une minute, sans révocation des terminaux existants. La modification du code réinitialise le compteur. Migration 20261129155940_dyna_cash_custom_association_code.sql. API déployée en v3.
+- Dyna Prix : indication de saisie du code et désactivation de la correction orthographique. Réception inchangée.
+- Tests SQL transactionnels : ancien code, code personnalisé accentué/spécial, casse, invalidation, maintien du jeton, limitation, retour au code aléatoire et refus du code court. Syntaxe JS vérifiée ; rendu et HTTP sur téléphone à confirmer.
