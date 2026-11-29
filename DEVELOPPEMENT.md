@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.1 |
+| dyna-prix.user.js | 0.9.2 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.0 |
 
@@ -147,3 +147,10 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - Détails, confirmation, saisie/modification, historique et identification du terminal accessibles en dépliant. Si aucun prix : « Non renseigné — Saisir un prix caisse ». Association et erreurs réseau présentées aussi sous forme compacte.
 - Après enregistrement, retour au résumé avec confirmation temporaire ; un nouveau scan réinitialise l'affichage. API, stockage, seuils et Dyna Stats/Réception inchangés.
 - Syntaxe JavaScript vérifiée ; rendu sur téléphone à valider.
+
+## 11. Dyna Prix v0.9.2 — ergonomie verticale
+
+- Les deux grands boutons de scan restent à leur taille initiale (58 px). Après résultat, photos et code-barres sont regroupés sous « Autres actions », fermé par défaut ; avant résultat, les commandes restent visibles.
+- Suppression du sous-titre redondant, réduction des espacements de la fiche et du bloc prix proposé (taille du montant inchangée).
+- Le bouton suivant occupe un pied de panneau distinct de la zone défilante, sans superposition du contenu. Restauration du défilement conservée sur dp-panel.
+- API, logique caisse, Dyna Stats et Réception inchangées. Syntaxe vérifiée ; rendu sur téléphone à confirmer.

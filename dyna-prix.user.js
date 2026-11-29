@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dyna Prix
 // @namespace    local.dynaprix
-// @version      0.9.1
+// @version      0.9.2
 // @description  Recherche/scan EAN Dynacad et calcule un prix de vente TTC à partir du prix d'achat HT, de la TVA et de la majoration.
 // @match        https://dynacad.carrefour.com/*
 // @updateURL    https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
@@ -47,7 +47,7 @@
   const STATS_URL = "https://npgxpdcedhmouhduphte.supabase.co/rest/v1/dyna_stats_events";
   const STATS_KEY = "sb_publishable_F03AVvc9_J9CiMDzrPKDzQ_wczs5Zfp";
   
-const DYNA_SCRIPT_VERSION="0.9.1";
+const DYNA_SCRIPT_VERSION="0.9.2";
 const DYNA_SCRIPT_URL="https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js";
 function dynaVersionParts(v){return String(v).split(".").map(x=>Number(x)||0)}
 function dynaIsNewer(remote,local){const a=dynaVersionParts(remote),b=dynaVersionParts(local);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)}return false}
@@ -93,7 +93,7 @@ function stat(event) {
     fetch(STATS_URL, {
       method:"POST", mode:"cors", keepalive:true,
       headers:{"apikey":STATS_KEY,"Content-Type":"application/json","Prefer":"return=minimal"},
-      body:JSON.stringify({tool:"prix",event,version:"0.9.1",terminal_id:statsTerminalId()})
+      body:JSON.stringify({tool:"prix",event,version:"0.9.2",terminal_id:statsTerminalId()})
     }).catch(() => {}); // Ne jamais bloquer le calcul de prix.
   }
 
@@ -258,18 +258,15 @@ function stat(event) {
       ? '<div id="dp-recovery-overlay" style="position:fixed;inset:0;z-index:1000001;background:rgba(255,255,255,.92);display:flex;align-items:flex-start;justify-content:center;padding-top:18vh;box-sizing:border-box;font-family:Arial,sans-serif"><div style="background:#fff;border-radius:16px;padding:20px 24px;box-shadow:0 8px 35px rgba(0,0,0,.22);text-align:center;max-width:330px"><div style="font-size:30px;margin-bottom:10px">⏳</div><div style="font-size:18px;font-weight:800;color:#172033">Veuillez patienter…</div><div style="margin-top:7px;color:#687386;font-size:14px">Renouvellement de la session Dynacad en cours.<br>Votre recherche va reprendre automatiquement.</div></div></div>'
       : "";
     app.innerHTML = recoveryOverlay + `
-      <div id="dp-panel" style="position:fixed;top:6px;bottom:6px;left:50%;transform:translateX(-50%);width:calc(100vw - 12px);max-width:410px;box-sizing:border-box;
-        overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#fff;color:#172033;z-index:999999;
-        padding:14px 16px;border-radius:16px;box-shadow:0 8px 35px rgba(0,0,0,.28);
-        font-family:Arial,sans-serif">
+      <div id="dp-shell" style="position:fixed;top:6px;bottom:6px;left:50%;transform:translateX(-50%);width:calc(100vw - 12px);max-width:410px;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;background:#fff;color:#172033;z-index:999999;border-radius:16px;box-shadow:0 8px 35px rgba(0,0,0,.28);font-family:Arial,sans-serif">
+      <style>#dp-other-actions>summary{display:none;cursor:pointer}#dp-shell.dp-compact #dp-other-actions>summary{display:block;list-style:none}#dp-other-actions>summary::-webkit-details-marker{display:none}#dp-other-actions[open]>summary .dp-other-arrow{transform:rotate(180deg)}#dp-shell.dp-compact #dp-result>hr{margin:6px 0!important}#dp-shell.dp-compact #dp-label{margin-bottom:5px!important}#dp-shell.dp-compact #dp-result .dp-proposed{margin-top:7px!important;padding-top:7px!important;padding-bottom:7px!important}#dp-shell.dp-compact #dp-status{margin-top:4px!important}</style>
+      <div id="dp-panel" style="flex:1;min-height:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 16px 8px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.1 • 29/11/2026 15h59 <span id="dp-site-ean"></span></span></div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.2 • 29/11/2026 16h09 <span id="dp-site-ean"></span></span></div>
           <button id="dp-close" style="border:0;background:none;font-size:22px;cursor:pointer">✕</button>
         </div>
         <div id="dp-update-banner" style="display:none;margin:9px 0 12px;padding:12px;background:#fff4df;border:1px solid #edc875;border-radius:11px;color:#6e4700;font-size:13px"><div style="font-weight:800;font-size:14px">🔄 Nouvelle version disponible</div><div style="margin:5px 0 10px">Version <b data-new-version></b> disponible. Vous pouvez continuer à utiliser l'outil en attendant.</div><div style="margin:0 0 10px;padding:9px;background:#fffaf0;border-radius:7px;line-height:1.5"><b>Comment faire ?</b> Cliquez ci-dessous, puis dans la page Tampermonkey qui va s'afficher, cliquez sur <b>« Mettre à jour »</b> pour confirmer, Après la mise à jour, revenez sur l'onglet Dynacad si nécessaire pour terminer l'installation. La page s'actualisera automatiquement et l'outil se rouvrira.</div><button type="button" style="width:100%;padding:11px;background:#a96508;color:white;border:0;border-radius:9px;font-weight:800;font-size:14px;cursor:pointer">⬇ Mettre à jour maintenant</button></div>
-        <div style="color:#687386;margin:3px 0 11px">Recherche et calcul de prix</div>
-
-        <label><b>EAN ou libellé produit</b></label>
+        <label style="display:block;margin-top:7px"><b>EAN ou libellé produit</b></label>
         <div style="display:flex;gap:8px;margin-top:6px">
           <div style="position:relative;flex:1;min-width:0">
             <input id="dp-ean" autocomplete="off" placeholder="Scanner un EAN ou saisir un libellé"
@@ -282,7 +279,9 @@ function stat(event) {
         </div>
         <button id="dp-scan" style="width:100%;height:58px;margin-top:7px;padding:10px;background:#172033;color:white;border:0;
           border-radius:11px;font-weight:bold;font-size:18px;cursor:pointer">📷 Scanner un code-barres</button>
-        <div style="display:flex;gap:7px;margin-top:7px">
+        <details id="dp-other-actions" open style="margin-top:5px">
+          <summary style="padding:5px 8px;font-size:13px;font-weight:bold;color:#687386;border:1px solid #d7dde6;border-radius:8px">Autres actions <span class="dp-other-arrow" style="display:inline-block;float:right">⌄</span></summary>
+        <div style="display:flex;gap:7px;margin-top:5px">
           <button id="dp-photo" type="button" style="flex:1;padding:11px 5px;background:white;border:1px solid #aeb9c9;border-radius:9px;font-weight:bold;cursor:pointer">🖼️ Importer une photo</button>
           <button id="dp-photo-camera" type="button" style="flex:1;padding:11px 5px;background:white;border:1px solid #aeb9c9;border-radius:9px;font-weight:bold;cursor:pointer">📸 Prendre une photo</button>
         </div>
@@ -294,6 +293,7 @@ function stat(event) {
             <div id="dp-barcode-msg" style="font-size:13px;color:#687386;margin-bottom:7px">Saisissez un EAN-13 ci-dessus.</div>
             <svg id="dp-barcode-svg" role="img" aria-label="Code-barres EAN-13" style="display:none;width:100%;height:auto;background:#fff"></svg>
           </div>
+        </details>
         </details>
         <div id="dp-camera" style="display:none;margin-top:10px">
           <video id="dp-video" playsinline muted style="width:100%;max-height:280px;background:#000;border-radius:12px"></video>
@@ -339,7 +339,7 @@ function stat(event) {
             <button id="dp-margin-plus5" type="button" style="height:42px;padding:0 10px;border:1px solid #bbb;background:#fff;border-radius:9px;font-size:16px;font-weight:bold;cursor:pointer">+5</button>
           </div>
 
-          <div style="margin-top:10px;padding:10px 13px;background:#eef4ff;border-radius:12px;text-align:center">
+          <div class="dp-proposed" style="margin-top:10px;padding:10px 13px;background:#eef4ff;border-radius:12px;text-align:center">
             <div style="color:#687386;font-size:17px;font-weight:bold">PRIX DE VENTE TTC PROPOSÉ</div>
             <div id="dp-salettc" style="font-size:clamp(54px,13vw,72px);font-weight:800;line-height:1.1;margin-top:4px;letter-spacing:-1px"></div>
             <div id="dp-rounded-info" style="font-size:12px;color:#687386;margin-top:3px;display:none"></div>
@@ -367,9 +367,7 @@ function stat(event) {
             <div id="dp-dlc-result" style="display:none;margin-top:7px;padding:9px 10px;border-radius:10px;font-weight:bold"></div>
           </div>
 
-          <div style="position:sticky;bottom:0;padding-top:10px;background:linear-gradient(transparent,#fff 28%)">
-            <button id="dp-next-scan" type="button" style="width:100%;height:58px;margin-top:6px;background:#1769e0;color:#fff;border:0;border-radius:11px;font-size:18px;font-weight:bold;box-shadow:0 3px 12px rgba(0,0,0,.18);cursor:pointer">📷 Scanner le produit suivant</button>
-          </div>
+
         </div>
 
         <div style="margin-top:14px;border-top:1px solid #ddd;padding-top:11px">
@@ -412,9 +410,26 @@ function stat(event) {
             </div>
           </div>
         </details>
+      </div>
+      <div id="dp-next-footer" style="display:none;flex:none;padding:6px 16px 10px;background:#fff;border-top:1px solid #e8edf3">
+        <button id="dp-next-scan" type="button" style="width:100%;height:58px;background:#1769e0;color:#fff;border:0;border-radius:11px;font-size:18px;font-weight:bold;box-shadow:0 3px 12px rgba(0,0,0,.18);cursor:pointer">📷 Scanner le produit suivant</button>
+      </div>
       </div>`;
 
     document.body.appendChild(app);
+    const resultView=app.querySelector("#dp-result"),shell=app.querySelector("#dp-shell"),other=app.querySelector("#dp-other-actions"),footer=app.querySelector("#dp-next-footer");
+    let compact=null;
+    const syncLayout=()=>{
+      const found=resultView.style.display==="block";
+      if(found===compact)return;
+      compact=found;
+      shell.classList.toggle("dp-compact",found);
+      other.open=!found;
+      footer.style.display=found?"block":"none";
+      if(found)app.querySelector("#dp-barcode-box").open=false;
+    };
+    new MutationObserver(syncLayout).observe(resultView,{attributes:true,attributeFilter:["style"]});
+    syncLayout();
     dynaCheckUpdate();
     cashInit();
     const terminalFooter=document.createElement("div");
