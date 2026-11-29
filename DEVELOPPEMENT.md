@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.0 |
+| dyna-prix.user.js | 0.9.1 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.0 |
 
@@ -140,3 +140,10 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - Limites d'affichage : 100 entrées d'historique ; 200 derniers prix dans Stats, recherche EAN exacte possible. Ne pas mélanger ces données avec la télémétrie existante.
 - Tests SQL transactionnels avec rollback : association, lecture sans prix, création, confirmation, modification, historique, révocation ; aucune donnée fictive restante. Permissions SQL vérifiées : anon/authenticated ne peuvent pas exécuter la RPC. Syntaxe des scripts vérifiée via compilation JavaScript. Le réseau du conteneur ne permet pas de joindre l'Edge Function pour un test HTTP ; tests de bout en bout avec Dynacad et Google OAuth encore nécessaires. Ne pas présenter ces tests comme réalisés.
 - Dyna Réception inchangée. Procédure : créer un magasin dans Stats, copier le code, activer le suivi dans Dyna Prix, scanner un article et associer le terminal.
+
+## 10. Dyna Prix v0.9.1 — affichage compact des prix caisse
+
+- Bloc dépliable fermé par défaut sous le prix de vente proposé ; prix TTC, date de vérification, état et écart visibles sans déplier. Si le produit Dynacad n'est pas disponible, le bloc reste visible à proximité du statut de recherche.
+- Détails, confirmation, saisie/modification, historique et identification du terminal accessibles en dépliant. Si aucun prix : « Non renseigné — Saisir un prix caisse ». Association et erreurs réseau présentées aussi sous forme compacte.
+- Après enregistrement, retour au résumé avec confirmation temporaire ; un nouveau scan réinitialise l'affichage. API, stockage, seuils et Dyna Stats/Réception inchangés.
+- Syntaxe JavaScript vérifiée ; rendu sur téléphone à valider.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dyna Prix
 // @namespace    local.dynaprix
-// @version      0.9.0
+// @version      0.9.1
 // @description  Recherche/scan EAN Dynacad et calcule un prix de vente TTC à partir du prix d'achat HT, de la TVA et de la majoration.
 // @match        https://dynacad.carrefour.com/*
 // @updateURL    https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
@@ -47,7 +47,7 @@
   const STATS_URL = "https://npgxpdcedhmouhduphte.supabase.co/rest/v1/dyna_stats_events";
   const STATS_KEY = "sb_publishable_F03AVvc9_J9CiMDzrPKDzQ_wczs5Zfp";
   
-const DYNA_SCRIPT_VERSION="0.9.0";
+const DYNA_SCRIPT_VERSION="0.9.1";
 const DYNA_SCRIPT_URL="https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js";
 function dynaVersionParts(v){return String(v).split(".").map(x=>Number(x)||0)}
 function dynaIsNewer(remote,local){const a=dynaVersionParts(remote),b=dynaVersionParts(local);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)}return false}
@@ -93,7 +93,7 @@ function stat(event) {
     fetch(STATS_URL, {
       method:"POST", mode:"cors", keepalive:true,
       headers:{"apikey":STATS_KEY,"Content-Type":"application/json","Prefer":"return=minimal"},
-      body:JSON.stringify({tool:"prix",event,version:"0.9.0",terminal_id:statsTerminalId()})
+      body:JSON.stringify({tool:"prix",event,version:"0.9.1",terminal_id:statsTerminalId()})
     }).catch(() => {}); // Ne jamais bloquer le calcul de prix.
   }
 
@@ -263,7 +263,7 @@ function stat(event) {
         padding:14px 16px;border-radius:16px;box-shadow:0 8px 35px rgba(0,0,0,.28);
         font-family:Arial,sans-serif">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.0 • 29/11/2026 15h48 <span id="dp-site-ean"></span></span></div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.1 • 29/11/2026 15h59 <span id="dp-site-ean"></span></span></div>
           <button id="dp-close" style="border:0;background:none;font-size:22px;cursor:pointer">✕</button>
         </div>
         <div id="dp-update-banner" style="display:none;margin:9px 0 12px;padding:12px;background:#fff4df;border:1px solid #edc875;border-radius:11px;color:#6e4700;font-size:13px"><div style="font-weight:800;font-size:14px">🔄 Nouvelle version disponible</div><div style="margin:5px 0 10px">Version <b data-new-version></b> disponible. Vous pouvez continuer à utiliser l'outil en attendant.</div><div style="margin:0 0 10px;padding:9px;background:#fffaf0;border-radius:7px;line-height:1.5"><b>Comment faire ?</b> Cliquez ci-dessous, puis dans la page Tampermonkey qui va s'afficher, cliquez sur <b>« Mettre à jour »</b> pour confirmer, Après la mise à jour, revenez sur l'onglet Dynacad si nécessaire pour terminer l'installation. La page s'actualisera automatiquement et l'outil se rouvrira.</div><button type="button" style="width:100%;padding:11px;background:#a96508;color:white;border:0;border-radius:9px;font-weight:800;font-size:14px;cursor:pointer">⬇ Mettre à jour maintenant</button></div>
@@ -308,7 +308,8 @@ function stat(event) {
 
         <div id="dp-status" style="margin-top:7px;color:#687386"></div>
 
-        <div id="dp-cash" style="display:none;margin:10px 0;padding:12px;border:1px solid #c8d6e8;border-radius:12px;background:#f7faff;font-size:14px"></div>
+        <div id="dp-cash-fallback"><div id="dp-cash" style="display:none;margin:8px 0;padding:9px 11px;border:1px solid #c8d6e8;border-radius:10px;background:#f7faff;font-size:13px"></div></div>
+        <style>#dp-cash summary{list-style:none;cursor:pointer}#dp-cash summary::-webkit-details-marker{display:none}#dp-cash .dp-cash-arrow{display:inline-block;font-size:17px;color:#687386}#dp-cash details[open]>summary .dp-cash-arrow{transform:rotate(180deg)}#dp-cash .dp-cash-row{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}</style>
         <div id="dp-result" style="display:none">
           <hr style="margin:11px 0;border:0;border-top:1px solid #ddd">
           <div style="display:flex;align-items:stretch;gap:10px">
@@ -348,6 +349,7 @@ function stat(event) {
             </div>
           </div>
 
+          <div id="dp-cash-anchor"></div>
           <div id="dp-dlc-section" style="display:none">
             <hr style="margin:11px 0;border:0;border-top:1px solid #ddd">
             <div style="font-weight:bold;font-size:16px">📅 Contrôle DLC à la réception</div>
@@ -1115,7 +1117,11 @@ function stat(event) {
       catch(e){msg.textContent=e.message}
     };
   }
-  function cashHide(){cashContext=null;cashProposed=null;const box=cashEl("dp-cash");if(box){box.style.display="none";box.replaceChildren();}}
+  function cashPlace(){
+    const box=cashEl("dp-cash"),target=cashEl("dp-result")?.style.display==="block"?cashEl("dp-cash-anchor"):cashEl("dp-cash-fallback");
+    if(box&&target&&box.parentElement!==target)target.appendChild(box);
+  }
+  function cashHide(){cashContext=null;cashProposed=null;const box=cashEl("dp-cash");if(box){box.style.display="none";box.replaceChildren();}cashPlace();}
   function cashCurrent(ctx){try{return cashContext===ctx&&cashEl("dp-cash")?.isConnected&&getSiteEan()===ctx.site&&cashEl("dp-ean").value.trim()===ctx.ean&&cashSettings().enabled}catch(_){return false}}
   async function cashRequest(action,data){
     const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),12000);
@@ -1133,22 +1139,30 @@ function stat(event) {
     if(!out)return;
     if(!price||cashProposed===null||!cashCurrent(cashContext)){out.textContent="";return}
     const diff=Math.round((Number(price.price_ttc)-cashProposed)*100)/100;
-    out.textContent=diff===0?"Prix caisse identique au prix proposé":"Écart caisse / proposé : "+(diff>0?"+":"")+euro(diff);
+    out.textContent="Écart : "+(diff>0?"+":"")+euro(diff);
     out.style.color=diff===0?"#137d58":"#8a5700";
   }
-  function cashBase(ctx,body){
+  function cashSummary(right,sub="",action=""){
+    return '<span class="dp-cash-row"><b>🧾 Prix caisse TTC</b><span style="display:flex;align-items:center;gap:8px">'+right+'<span class="dp-cash-arrow" aria-hidden="true">⌄</span></span></span>'+(sub?'<span class="dp-cash-row" style="margin-top:3px;font-size:11px;color:#687386">'+sub+'</span>':'')+(action?'<span style="display:block;margin-top:3px;font-size:12px;color:#1769e0;font-weight:bold">'+action+'</span>':'');
+  }
+  function cashBase(ctx,body,summary,open=false){
     if(!cashCurrent(ctx))return null;
-    const box=cashEl("dp-cash");box.style.display="block";box.innerHTML='<b>🧾 Dernier prix caisse TTC</b><div style="font-size:11px;color:#687386;margin:4px 0">Magasin '+ctx.site+' • EAN '+ctx.ean+'</div>'+(localStorage.getItem(cashIdKey(ctx.site))?'<div style="font-size:11px;color:#687386">Terminal caisse : '+escapeHtml(localStorage.getItem(cashIdKey(ctx.site)).slice(0,8).toUpperCase())+'</div>':"")+body;
+    cashPlace();
+    const box=cashEl("dp-cash");box.style.display="block";
+    if(!body){box.innerHTML=summary;return box}
+    const id=localStorage.getItem(cashIdKey(ctx.site));
+    const meta='<div style="font-size:11px;color:#687386;margin:4px 0">Magasin '+ctx.site+' • EAN '+ctx.ean+(id?' • Terminal caisse : '+escapeHtml(id.slice(0,8).toUpperCase()):'')+'</div>';
+    box.innerHTML='<details id="dp-cash-details"'+(open?' open':'')+'><summary>'+summary+'</summary><div style="border-top:1px solid #d5dfec;margin-top:8px;padding-top:7px">'+meta+body+'</div></details><div id="dp-cash-feedback" role="status" style="display:none;margin-top:5px;font-size:12px;color:#137d58"></div>';
     return box;
   }
   function cashError(ctx,error){
     if(!cashCurrent(ctx))return;
     if(error.status===401){localStorage.removeItem(cashTokenKey(ctx.site));localStorage.removeItem(cashIdKey(ctx.site));cashEnroll(ctx,"Association refusée ou révoquée. Saisissez le code du magasin.");return}
-    cashBase(ctx,'<div style="color:#b00020;margin:7px 0">'+escapeHtml(error.message||"Erreur réseau")+'</div><button id="dp-cash-retry" '+cashBtn+'>Réessayer</button>');
+    cashBase(ctx,'<div style="color:#b00020;margin:7px 0">'+escapeHtml(error.message||"Erreur réseau")+'</div><button id="dp-cash-retry" '+cashBtn+'>Réessayer</button>',cashSummary('<span style="color:#b00020;font-weight:bold">Indisponible</span>','','Réessayer'));
     cashEl("dp-cash-retry").onclick=()=>cashLoad(ctx.ean,true);
   }
   function cashEnroll(ctx,message=""){
-    if(!cashBase(ctx,'<p style="margin:7px 0">Associez ce terminal au magasin pour consulter et enregistrer les prix caisse.</p><form id="dp-cash-enroll"><input id="dp-cash-code" type="password" autocomplete="off" autocapitalize="off" placeholder="Code magasin" required style="width:100%;box-sizing:border-box;padding:9px;margin:5px 0"><button '+cashBtn+'>Associer le terminal</button></form><div id="dp-cash-message" style="margin-top:6px;color:#b00020"></div>'))return;
+    if(!cashBase(ctx,'<p style="margin:7px 0">Associez ce terminal au magasin pour consulter et enregistrer les prix caisse.</p><form id="dp-cash-enroll"><input id="dp-cash-code" type="password" autocomplete="off" autocapitalize="off" placeholder="Code magasin" required style="width:100%;box-sizing:border-box;padding:9px;margin:5px 0"><button '+cashBtn+'>Associer le terminal</button></form><div id="dp-cash-message" style="margin-top:6px;color:#b00020"></div>',cashSummary('<span style="font-size:12px;color:#687386">Non associé</span>','','Associer le terminal'),!!message))return;
     cashEl("dp-cash-message").textContent=message;
     cashEl("dp-cash-enroll").onsubmit=async ev=>{
       ev.preventDefault();if(!cashCurrent(ctx))return;
@@ -1164,11 +1178,12 @@ function stat(event) {
   async function cashLoad(ean,force=false){
     ean=String(ean||"");if(!cashSettings().enabled||!/^\d{8,14}$/.test(ean))return;
     let site;try{site=getSiteEan()}catch(_){return}
+    cashPlace();
     if(!force&&cashContext?.ean===ean&&cashContext.site===site)return;
     const ctx={ean,site,data:null};cashContext=ctx;
     const token=localStorage.getItem(cashTokenKey(site));
     if(!token){cashEnroll(ctx);return}
-    cashBase(ctx,'<div style="margin-top:7px">Chargement…</div>');
+    cashBase(ctx,"",'<span class="dp-cash-row"><b>🧾 Prix caisse TTC</b><span style="color:#687386">Chargement…</span></span>');
     try{const data=await cashRequest("get",{site_ean:site,ean,token});if(cashCurrent(ctx))cashRender(ctx,data)}
     catch(e){cashError(ctx,e)}
   }
@@ -1178,8 +1193,12 @@ function stat(event) {
     const age=p?Math.max(0,Math.floor((Date.now()-new Date(p.verified_at).getTime())/86400000)):0;
     const status=age>=settings.old?"🔴 Vérification urgente":age>=settings.warn?"🟠 Vérification à prévoir":"🟢 Vérification récente";
     const history=(data.history||[]).map(h=>'<div style="display:flex;justify-content:space-between;gap:6px;padding:5px;border-bottom:1px solid #ddd"><span>'+escapeHtml(cashDate(h.registered_at))+'</span><b>'+escapeHtml(euro(h.price_ttc))+'</b></div>').join("");
-    const head=p?'<div style="font-size:36px;font-weight:800;text-align:center">'+escapeHtml(euro(p.price_ttc))+'</div><div>Enregistré le '+escapeHtml(cashDate(p.registered_at))+'</div><div>Vérifié le '+escapeHtml(cashDate(p.verified_at))+'</div><div style="margin:5px 0">'+status+' ('+age+' j)</div><div id="dp-cash-diff" style="font-weight:bold;margin:5px 0"></div>':'<p style="font-weight:bold">Aucun prix caisse enregistré. Saisissez le prix réellement constaté en caisse.</p>';
-    cashBase(ctx,head+'<form id="dp-cash-form" style="margin-top:9px"><label for="dp-cash-amount">'+(p?"Nouveau prix caisse":"Prix caisse TTC")+'</label><div style="display:flex;gap:7px;align-items:center;margin-top:5px"><input id="dp-cash-amount" inputmode="decimal" autocomplete="off" placeholder="0,00" required style="min-width:0;flex:1;padding:9px;border:1px solid #bbb;border-radius:8px;font-size:17px"><button '+cashBtn+'>'+(p?"Modifier":"Enregistrer")+'</button></div></form>'+(p?'<button id="dp-cash-verify" '+cashBtn+'>✓ Confirmer le prix caisse inchangé</button>':'')+'<div id="dp-cash-message" style="margin-top:7px"></div>'+(history?'<details style="margin-top:9px"><summary>Historique des prix ('+data.history.length+')</summary>'+history+'</details>':''));
+    const dot=age>=settings.old?"🔴":age>=settings.warn?"🟠":"🟢";
+    const color=age>=settings.old?"#b00020":age>=settings.warn?"#8a5700":"#137d58";
+    const shortDate=p?new Date(p.verified_at).toLocaleDateString("fr-FR"):"";
+    const summary=p?cashSummary('<b style="font-size:21px;color:'+color+'">'+escapeHtml(euro(p.price_ttc))+'</b>','<span style="color:'+color+'">'+dot+' Vérifié le '+escapeHtml(shortDate)+'</span><span id="dp-cash-diff"></span>'):cashSummary('<span style="font-size:12px;color:#687386">Non renseigné</span>','','+ Saisir un prix caisse');
+    const head=p?'<div>Enregistré le '+escapeHtml(cashDate(p.registered_at))+'</div><div>Vérifié le '+escapeHtml(cashDate(p.verified_at))+'</div><div style="margin:5px 0;color:'+color+'">'+status+' ('+age+' j)</div>':'<p style="margin:5px 0">Saisissez le prix réellement constaté en caisse.</p>';
+    cashBase(ctx,head+(p?'<button id="dp-cash-verify" '+cashBtn+'>✓ Confirmer le prix caisse inchangé</button>':'')+'<form id="dp-cash-form" style="margin-top:9px"><label for="dp-cash-amount">'+(p?"Nouveau prix caisse":"Prix caisse TTC")+'</label><div style="display:flex;gap:7px;align-items:center;margin-top:5px"><input id="dp-cash-amount" inputmode="decimal" autocomplete="off" placeholder="0,00" required style="min-width:0;flex:1;padding:9px;border:1px solid #bbb;border-radius:8px;font-size:17px"><button '+cashBtn+'>'+(p?"Modifier":"Enregistrer")+'</button></div></form><div id="dp-cash-message" style="margin-top:7px"></div>'+(history?'<details style="margin-top:9px"><summary style="text-decoration:underline">Historique des prix ('+data.history.length+')</summary>'+history+'</details>':''),summary);
     cashCompare();
     const msg=cashEl("dp-cash-message");
     const save=async(action,amount)=>{
@@ -1187,11 +1206,11 @@ function stat(event) {
       const buttons=cashEl("dp-cash").querySelectorAll("button");buttons.forEach(b=>b.disabled=true);msg.textContent="Enregistrement…";
       try{
         const j=await cashRequest(action,{site_ean:ctx.site,ean:ctx.ean,token:localStorage.getItem(cashTokenKey(ctx.site)),expected_verified_at:p?.verified_at??null,...(amount!==undefined?{price_ttc:amount}:{})});
-        if(cashCurrent(ctx)){cashRender(ctx,j);cashEl("dp-cash-message").textContent="✓ Enregistré sur le serveur."}
+        if(cashCurrent(ctx)){cashRender(ctx,j);const feedback=cashEl("dp-cash-feedback");if(feedback){feedback.textContent="✓ Enregistré sur le serveur.";feedback.style.display="block";setTimeout(()=>{if(feedback.isConnected)feedback.style.display="none"},2500)}}
       }catch(e){
         if(!cashCurrent(ctx))return;
         if(e.status===401){cashError(ctx,e);return}
-        if(e.status===409){await cashLoad(ctx.ean,true);if(cashContext?.ean===ctx.ean&&cashContext?.site===ctx.site&&cashCurrent(cashContext)&&cashEl("dp-cash-message"))cashEl("dp-cash-message").textContent="Prix modifié ailleurs. Vérifiez le nouveau prix avant de réessayer.";return}
+        if(e.status===409){await cashLoad(ctx.ean,true);if(cashContext?.ean===ctx.ean&&cashContext?.site===ctx.site&&cashCurrent(cashContext)&&cashEl("dp-cash-message")){cashEl("dp-cash-details").open=true;cashEl("dp-cash-message").textContent="Prix modifié ailleurs. Vérifiez le nouveau prix avant de réessayer.";}return}
         msg.textContent=e.message;buttons.forEach(b=>b.disabled=false)
       }
     };
