@@ -1,6 +1,6 @@
 # Dyna Prix — dossier de reprise du développement
 
-Dernière mise à jour documentaire : 28/11/2026.
+Dernière mise à jour documentaire : 29/11/2026.
 Ce fichier est un point de départ pour toute nouvelle conversation de développement. Le code du dépôt reste la source de vérité : relire les fichiers concernés avant toute modification. Mettre à jour ce document après chaque évolution importante.
 
 ## 1. Dépôt et environnement
@@ -14,9 +14,9 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.8.54 |
+| dyna-prix.user.js | 0.9.0 |
 | dyna-reception.user.js | 0.4.22 |
-| stats/app.js | 0.6.1 |
+| stats/app.js | 0.7.0 |
 
 Installation/mise à jour :
 - Prix : https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
@@ -128,3 +128,15 @@ Message conseillé :
 > On reprend le développement de Dyna Prix / Dyna Réception / Dyna Stats. Consulte le dépôt GitHub oreaweb/dyna-prix, lis DEVELOPPEMENT.md puis les fichiers concernés dans leur version actuelle. Respecte les décisions techniques et la procédure de publication, notamment la date et l'heure de chaque version.
 
 Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessible. Ne pas lancer de modification fonctionnelle sans demande correspondante.
+
+
+## 9. Suivi des prix caisse — v0.9.0 / Stats v0.7.0 (29/11/2026)
+
+- Schéma privé `dyna_cash` : quatre tables stores, terminals, store_prices, price_history. RLS sans politique publique, accès réservé au service serveur.
+- Migration serveur `20261129144212_dyna_cash_api_v090.sql` ; Edge Function `dyna-cash` (source `supabase/functions/dyna-cash/index.ts`). JWT gateway désactivé car deux authentifications distinctes : administrateur vérifié via Supabase Auth et UUID déjà autorisé dans Stats, terminaux par jeton aléatoire lié au magasin. Aucune clé service_role dans le navigateur.
+- Dyna Stats : section Administration — suivi des prix caisse. Créer/activer/désactiver un magasin par EAN, générer/renouveler son code (32 caractères hexadécimaux aléatoires, hash bcrypt), afficher/révoquer les terminaux associés, rechercher les prix et consulter l'historique. Le nouveau code ne révoque pas les anciens terminaux ; la désactivation du magasin bloque tous ses terminaux. Affichage du code en clair seulement lors de la génération.
+- Dyna Prix : option désactivée par défaut, seuils locaux configurables (30 et 90 jours par défaut), association par code magasin au premier EAN, jeton local par magasin (hash SHA-256 en base). Identifiant court caisse distinct du code télémétrie, affiché dans le bloc. La dissociation locale ne révoque pas le jeton serveur : utiliser Stats pour la révocation.
+- Lecture au scan/recherche EAN ou sélection d'un résultat. Prix réellement constaté en caisse saisi explicitement, jamais remplacé automatiquement par le prix proposé. Dates d'enregistrement et de dernière vérification distinctes ; confirmation du prix inchangé ne change pas la date d'enregistrement ni l'historique. Modification ajoute une entrée historique. Écart avec le prix proposé, ancienneté, historique, erreurs réseau non bloquantes. Contrôle optimiste sur la date de vérification pour éviter les écrasements concurrents.
+- Limites d'affichage : 100 entrées d'historique ; 200 derniers prix dans Stats, recherche EAN exacte possible. Ne pas mélanger ces données avec la télémétrie existante.
+- Tests SQL transactionnels avec rollback : association, lecture sans prix, création, confirmation, modification, historique, révocation ; aucune donnée fictive restante. Permissions SQL vérifiées : anon/authenticated ne peuvent pas exécuter la RPC. Syntaxe des scripts vérifiée via compilation JavaScript. Le réseau du conteneur ne permet pas de joindre l'Edge Function pour un test HTTP ; tests de bout en bout avec Dynacad et Google OAuth encore nécessaires. Ne pas présenter ces tests comme réalisés.
+- Dyna Réception inchangée. Procédure : créer un magasin dans Stats, copier le code, activer le suivi dans Dyna Prix, scanner un article et associer le terminal.

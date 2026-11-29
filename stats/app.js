@@ -1,7 +1,7 @@
 (()=>{"use strict";
   const URL="https://npgxpdcedhmouhduphte.supabase.co";
   const KEY="sb_publishable_F03AVvc9_J9CiMDzrPKDzQ_wczs5Zfp";
-  const VERSION="0.6.1";
+  const VERSION="0.7.0";
   let token="";
   let refreshToken="";
   const STORE="dyna_stats_google_session";
@@ -122,12 +122,81 @@
       });if($("ds-updated"))$("ds-updated").textContent="Actualisé à "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
     }catch(e){$("ds-content").innerHTML='<p style="color:#b00020">Accès impossible (v'+VERSION+') : '+esc(e.message)+'</p><button id="ds-retry">Réessayer</button>';$("ds-retry").onclick=load}finally{loading=false}
   }
+
+  // Administration prix caisse, indépendante des filtres et de l'actualisation des statistiques.
+  async function cashAdmin(action,data={}){
+    return request("/functions/v1/dyna-cash",{method:"POST",body:JSON.stringify({action,...data})});
+  }
+  function mountCashAdmin(){
+    const root=document.createElement("details");root.className="ds-section";root.style.cssText="margin:15px 0;padding:13px;border:1px solid #d5dfec;border-radius:12px;background:#f7faff";
+    root.innerHTML='<summary style="font-weight:bold;cursor:pointer">🧾 Administration — suivi des prix caisse</summary><div id="ds-cash-body" style="margin-top:12px"></div>';
+    panel.insertBefore(root,$("ds-content"));
+    const body=root.querySelector("#ds-cash-body");let loaded=false,epoch=0;
+    const btn='style="padding:8px 11px;border:1px solid #aeb9c9;border-radius:7px;background:white;cursor:pointer"';
+    const date=v=>v?new Date(v).toLocaleString("fr-FR",{timeZone:"Europe/Paris"}):"—";
+    const euro=v=>Number(v).toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+    const active=()=>root.isConnected&&panel?.contains(root);
+    const msg=(s,bad=false)=>{const el=body.querySelector("#ds-cash-msg");if(el){el.textContent=s;el.style.color=bad?"#b00020":"#137d58"}};
+    const showCode=c=>{const el=body.querySelector("#ds-cash-code");el.replaceChildren();if(!c)return;const label=document.createElement("div");label.textContent="Code d'association (à transmettre uniquement aux terminaux autorisés ; affiché une seule fois)";const field=document.createElement("input");field.readOnly=true;field.value=c;field.style.cssText="width:100%;box-sizing:border-box;font-family:monospace;padding:8px;margin:6px 0";field.onclick=()=>field.select();const copy=document.createElement("button");copy.type="button";copy.textContent="Copier le code";copy.onclick=async()=>{try{await navigator.clipboard.writeText(c);copy.textContent="Copié"}catch(_){field.select()}};el.append(label,field,copy)};
+    async function render(selected="",code=""){
+      if(!active())return;
+      const my=++epoch;
+      body.textContent="Chargement des magasins…";
+      try{
+        const stores=await cashAdmin("admin_stores");if(!active()||my!==epoch)return;
+        body.innerHTML='<div style="font-size:13px;color:#627086;margin-bottom:8px">Créez un magasin, autorisez les terminaux à l’aide du code et consultez les prix et leur historique.</div><label>Magasin <select id="ds-cash-site" style="display:block;width:100%;padding:8px;margin:5px 0"><option value="">Nouveau magasin…</option>'+stores.map(s=>'<option value="'+esc(s.site_ean)+'">'+esc(s.name)+' — '+esc(s.site_ean)+(s.enabled?'':' (désactivé)')+' · '+Number(s.prices)+' prix</option>').join("")+'</select></label><form id="ds-cash-store" style="display:grid;gap:7px;margin:8px 0"><label>EAN magasin <input id="ds-cash-ean" required pattern="[0-9]{8,14}" inputmode="numeric" style="display:block;width:100%;box-sizing:border-box;padding:8px"></label><label>Nom du magasin <input id="ds-cash-name" required maxlength="150" style="display:block;width:100%;box-sizing:border-box;padding:8px"></label><label><input id="ds-cash-enabled" type="checkbox" checked> Suivi autorisé pour le magasin</label><button '+btn+'>Enregistrer le magasin</button></form><div id="ds-cash-code" style="overflow-wrap:anywhere;margin:8px 0"></div><div id="ds-cash-msg" role="status" style="margin:8px 0"></div><div id="ds-cash-manage" style="display:none"><button id="ds-cash-rotate" '+btn+'>Générer un nouveau code</button><button id="ds-cash-term-refresh" '+btn+'>Actualiser les terminaux</button><div id="ds-cash-terminals" style="margin:8px 0"></div><h4>Prix enregistrés</h4><form id="ds-cash-search" style="display:flex;gap:6px;flex-wrap:wrap"><input id="ds-cash-filter" inputmode="numeric" pattern="[0-9]{8,14}" placeholder="EAN article (facultatif)" style="min-width:0;flex:1;padding:8px"><button '+btn+'>Rechercher</button></form><div id="ds-cash-prices" style="margin-top:8px"></div><div id="ds-cash-history"></div></div>';
+        const find=id=>body.querySelector("#ds-cash-"+id),select=find("site"),form=find("store");
+        select.value=selected;
+        function selectStore(){
+          const s=stores.find(x=>x.site_ean===select.value);
+          find("ean").value=s?.site_ean||"";find("ean").readOnly=!!s;
+          find("name").value=s?.name||"";find("enabled").checked=s?s.enabled:true;
+          find("manage").style.display=s?"block":"none";find("terminals").textContent="";find("prices").textContent="";find("history").textContent="";find("filter").value="";showCode("");msg("");
+          if(s){loadTerminals();loadPrices()}
+        }
+        async function act(button,action){
+          button.disabled=true;try{await action()}catch(e){if(active()&&my===epoch)msg(e.message,true)}finally{button.disabled=false}
+        }
+        async function loadTerminals(){
+          const site=select.value,box=find("terminals");if(!site)return;box.textContent="Chargement…";
+          try{
+            const rows=await cashAdmin("admin_terminals",{site_ean:site});if(!active()||my!==epoch||select.value!==site)return;
+            box.innerHTML='<b>Terminaux associés</b>'+(rows.length?rows.map(t=>'<div class="ds-line"><span><b>'+esc(t.id.slice(0,8).toUpperCase())+'</b><br><small>Associé le '+esc(date(t.created_at))+(t.revoked_at?' • Révoqué le '+esc(date(t.revoked_at)):' • Actif')+'</small></span>'+(t.revoked_at?'':'<button data-revoke="'+esc(t.id)+'" '+btn+'>Révoquer</button>')+'</div>').join(""):'<p>Aucun terminal associé.</p>');
+            box.querySelectorAll("[data-revoke]").forEach(b=>b.onclick=()=>{if(confirm("Révoquer ce terminal ? Il devra être associé de nouveau."))act(b,async()=>{await cashAdmin("admin_revoke",{site_ean:site,id:b.dataset.revoke});if(select.value===site){msg("Terminal révoqué.");loadTerminals()}})});
+          }catch(e){if(active()&&my===epoch&&select.value===site)box.textContent=e.message}
+        }
+        async function loadPrices(){
+          const site=select.value,ean=find("filter").value.trim(),box=find("prices");if(!site)return;find("history").textContent="";box.textContent="Chargement…";
+          try{
+            const rows=await cashAdmin("admin_prices",{site_ean:site,...(ean?{ean}:{})});if(!active()||my!==epoch||select.value!==site||find("filter").value.trim()!==ean)return;
+            box.innerHTML=(rows.length?'<div style="font-size:12px;color:#627086">Derniers prix vérifiés (200 maximum ; recherche EAN pour un article précis)</div>'+rows.map(p=>'<div class="ds-line"><span><b>'+esc(p.ean)+' — '+esc(euro(p.price_ttc))+'</b><br><small>Enregistré : '+esc(date(p.registered_at))+'<br>Vérifié : '+esc(date(p.verified_at))+'</small></span><button data-history="'+esc(p.ean)+'" '+btn+'>Historique</button></div>').join(""):'<p>Aucun prix enregistré.</p>');
+            box.querySelectorAll("[data-history]").forEach(b=>b.onclick=()=>act(b,async()=>{
+              const list=await cashAdmin("admin_history",{site_ean:site,ean:b.dataset.history});
+              if(!active()||my!==epoch||select.value!==site||!b.isConnected)return;
+              find("history").innerHTML='<h4>Historique EAN '+esc(b.dataset.history)+'</h4>'+list.map(h=>'<div class="ds-line"><span>'+esc(date(h.registered_at))+'</span><b>'+esc(euro(h.price_ttc))+'</b></div>').join("");find("history").scrollIntoView({block:"nearest"});
+            }));
+          }catch(e){if(active()&&my===epoch&&select.value===site)box.textContent=e.message}
+        }
+        select.onchange=selectStore;
+        form.onsubmit=ev=>{
+          ev.preventDefault();const site=find("ean").value.trim(),name=find("name").value.trim(),enabled=find("enabled").checked;
+          act(form.querySelector("button"),async()=>{const r=await cashAdmin("admin_store",{site_ean:site,name,enabled});await render(site,r.code||"");msg("Magasin enregistré.")});
+        };
+        find("rotate").onclick=()=>{const site=select.value;if(site&&confirm("Générer un nouveau code ? L'ancien code ne permettra plus d'associer de nouveaux terminaux. Les terminaux déjà associés restent actifs."))act(find("rotate"),async()=>{const r=await cashAdmin("admin_code",{site_ean:site});if(active()&&my===epoch&&select.value===site){showCode(r.code);msg("Nouveau code généré.")}})};
+        find("term-refresh").onclick=loadTerminals;find("search").onsubmit=ev=>{ev.preventDefault();loadPrices()};
+        selectStore();if(code)showCode(code);
+      }catch(e){if(active()&&my===epoch){body.innerHTML='<p style="color:#b00020">'+esc(e.message)+'</p><button '+btn+'>Réessayer</button>';body.querySelector("button").onclick=()=>render()}}
+    }
+    root.addEventListener("toggle",()=>{if(root.open&&!loaded){loaded=true;render()}});
+  }
+
   function open(){
     if(panel){if(refreshTimer)clearInterval(refreshTimer);refreshTimer=null;panel.remove();panel=null;return}
     panel=document.createElement("div");panel.id="ds-panel";
     panel.style.cssText="position:fixed;inset:8px auto 8px 50%;transform:translateX(-50%);width:calc(100vw - 16px);max-width:460px;overflow:auto;box-sizing:border-box;background:white;color:#172033;z-index:1000002;padding:15px;border-radius:15px;box-shadow:0 8px 35px #0006;font-family:Arial,sans-serif";
-    panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><div><h2 style="margin:0">📊 Dyna Stats</h2><small style="color:#8a94a6">v'+VERSION+' • 09/10/2026 • Web</small></div><button id="ds-close" style="border:0;background:transparent;font-size:22px">Déconnexion</button></div><div style="display:flex;gap:7px;margin:14px 0"><select id="ds-tool" style="flex:1;min-width:0;padding:9px"><option value="all">Les deux outils</option><option value="prix" selected>Dyna Prix</option><option value="reception">Dyna Réception</option></select><select id="ds-period" style="padding:9px"><option value="1">Aujourd’hui</option><option value="7" selected>7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option><option value="custom">Entre deux dates…</option></select></div><div id="ds-custom" style="display:none;gap:10px;flex-wrap:wrap;margin:-3px 0 14px"><label style="flex:1;min-width:130px;font-size:12px;color:#627086">Du <input type="date" id="ds-from" style="display:block;box-sizing:border-box;width:100%;padding:9px;margin-top:4px"></label><label style="flex:1;min-width:130px;font-size:12px;color:#627086">Au <input type="date" id="ds-to" style="display:block;box-sizing:border-box;width:100%;padding:9px;margin-top:4px"></label></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px"><small id="ds-updated" class="ds-muted">Actualisation automatique : 60 s</small><button id="ds-refresh" type="button" style="padding:7px 12px;cursor:pointer">↻ Actualiser</button></div><div id="ds-content"></div>';
+    panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><div><h2 style="margin:0">📊 Dyna Stats</h2><small style="color:#8a94a6">v'+VERSION+' • 29/11/2026 • Web</small></div><button id="ds-close" style="border:0;background:transparent;font-size:22px">Déconnexion</button></div><div style="display:flex;gap:7px;margin:14px 0"><select id="ds-tool" style="flex:1;min-width:0;padding:9px"><option value="all">Les deux outils</option><option value="prix" selected>Dyna Prix</option><option value="reception">Dyna Réception</option></select><select id="ds-period" style="padding:9px"><option value="1">Aujourd’hui</option><option value="7" selected>7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option><option value="custom">Entre deux dates…</option></select></div><div id="ds-custom" style="display:none;gap:10px;flex-wrap:wrap;margin:-3px 0 14px"><label style="flex:1;min-width:130px;font-size:12px;color:#627086">Du <input type="date" id="ds-from" style="display:block;box-sizing:border-box;width:100%;padding:9px;margin-top:4px"></label><label style="flex:1;min-width:130px;font-size:12px;color:#627086">Au <input type="date" id="ds-to" style="display:block;box-sizing:border-box;width:100%;padding:9px;margin-top:4px"></label></div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px"><small id="ds-updated" class="ds-muted">Actualisation automatique : 60 s</small><button id="ds-refresh" type="button" style="padding:7px 12px;cursor:pointer">↻ Actualiser</button></div><div id="ds-content"></div>';
     document.body.appendChild(panel);
+    mountCashAdmin();
     $("ds-close").onclick=logout;
     $("ds-tool").onchange=load;
     $("ds-period").onchange=()=>{$("ds-custom").style.display=$("ds-period").value==="custom"?"flex":"none";load()};
