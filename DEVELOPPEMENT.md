@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.3 |
+| dyna-prix.user.js | 0.9.4 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.0 |
 
@@ -159,3 +159,9 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 
 - Le bouton de scan supérieur est masqué uniquement lorsqu'un résultat produit est affiché (classe dp-compact). Le grand bouton inférieur reste accessible ; le bouton supérieur réapparaît dès que le résultat est masqué.
 - Aucun autre changement fonctionnel. Syntaxe vérifiée ; rendu sur téléphone à confirmer.
+
+## 13. Dyna Prix v0.9.4 — deux prix dans les derniers produits
+
+- Historique local : libellé, puis EAN • Proposé : montant • Caisse : montant, sans écart. La caisse est affichée si le suivi est activé ; tiret si aucun montant connu. Pas de récupération en masse des anciennes entrées ; elles sont enrichies au prochain scan ou à la consultation du produit.
+- Prix proposé repris du montant effectivement affiché (arrondi compris). Prix caisse synchronisé dans l'entrée locale après lecture ou enregistrement réussi, isolé par EAN magasin ; valeur nulle si le serveur confirme l'absence de prix. Une valeur déjà connue reste un instantané de la dernière consultation réussie.
+- Aucun changement de l'API, des autres outils ni de l'écart affiché dans le bloc principal. Syntaxe vérifiée ; essai sur téléphone à confirmer.
