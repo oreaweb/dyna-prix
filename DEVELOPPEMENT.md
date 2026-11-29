@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.2 |
+| dyna-prix.user.js | 0.9.3 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.0 |
 
@@ -154,3 +154,8 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - Suppression du sous-titre redondant, réduction des espacements de la fiche et du bloc prix proposé (taille du montant inchangée).
 - Le bouton suivant occupe un pied de panneau distinct de la zone défilante, sans superposition du contenu. Restauration du défilement conservée sur dp-panel.
 - API, logique caisse, Dyna Stats et Réception inchangées. Syntaxe vérifiée ; rendu sur téléphone à confirmer.
+
+## 12. Dyna Prix v0.9.3 — suppression du doublon de scan
+
+- Le bouton de scan supérieur est masqué uniquement lorsqu'un résultat produit est affiché (classe dp-compact). Le grand bouton inférieur reste accessible ; le bouton supérieur réapparaît dès que le résultat est masqué.
+- Aucun autre changement fonctionnel. Syntaxe vérifiée ; rendu sur téléphone à confirmer.
