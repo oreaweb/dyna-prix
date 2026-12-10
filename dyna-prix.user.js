@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dyna Prix
 // @namespace    local.dynaprix
-// @version      0.9.9
+// @version      0.9.10
 // @description  Recherche/scan EAN Dynacad et calcule un prix de vente TTC à partir du prix d'achat HT, de la TVA et de la majoration.
 // @match        https://dynacad.carrefour.com/*
 // @updateURL    https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
@@ -47,7 +47,7 @@
   const STATS_URL = "https://npgxpdcedhmouhduphte.supabase.co/rest/v1/dyna_stats_events";
   const STATS_KEY = "sb_publishable_F03AVvc9_J9CiMDzrPKDzQ_wczs5Zfp";
   
-const DYNA_SCRIPT_VERSION="0.9.9";
+const DYNA_SCRIPT_VERSION="0.9.10";
 const DYNA_SCRIPT_URL="https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js";
 function dynaVersionParts(v){return String(v).split(".").map(x=>Number(x)||0)}
 function dynaIsNewer(remote,local){const a=dynaVersionParts(remote),b=dynaVersionParts(local);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)}return false}
@@ -93,7 +93,7 @@ function stat(event) {
     try { fetch(STATS_URL, {
       method:"POST", mode:"cors", keepalive:true,
       headers:{"apikey":STATS_KEY,"Content-Type":"application/json","Prefer":"return=minimal"},
-      body:JSON.stringify({tool:"prix",event,version:"0.9.9",terminal_id:statsTerminalId()})
+      body:JSON.stringify({tool:"prix",event,version:"0.9.10",terminal_id:statsTerminalId()})
     }).catch(() => {}); } catch (_) {} // Ne jamais bloquer le calcul de prix.
   }
 
@@ -265,7 +265,7 @@ function stat(event) {
       <style>#dp-shell.dp-compact #dp-scan{display:none!important}#dp-other-actions>summary{display:none;cursor:pointer}#dp-shell.dp-compact #dp-other-actions>summary{display:block;list-style:none}#dp-other-actions>summary::-webkit-details-marker{display:none}#dp-other-actions[open]>summary .dp-other-arrow{transform:rotate(180deg)}#dp-shell.dp-compact #dp-result>hr{margin:6px 0!important}#dp-shell.dp-compact #dp-label{margin-bottom:5px!important}#dp-shell.dp-compact #dp-result .dp-proposed{margin-top:7px!important;padding-top:7px!important;padding-bottom:7px!important}#dp-shell.dp-compact #dp-status{margin-top:4px!important}</style>
       <div id="dp-panel" style="flex:1;min-height:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 16px 8px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.9 • 10/12/2026 <span id="dp-site-ean"></span></span></div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.10 • 10/12/2026 <span id="dp-site-ean"></span></span></div>
           <button id="dp-close" style="border:0;background:none;font-size:22px;cursor:pointer">✕</button>
         </div>
         <div id="dp-update-banner" style="display:none;margin:9px 0 12px;padding:12px;background:#fff4df;border:1px solid #edc875;border-radius:11px;color:#6e4700;font-size:13px"><div style="font-weight:800;font-size:14px">🔄 Nouvelle version disponible</div><div style="margin:5px 0 10px">Version <b data-new-version></b> disponible. Vous pouvez continuer à utiliser l'outil en attendant.</div><div style="margin:0 0 10px;padding:9px;background:#fffaf0;border-radius:7px;line-height:1.5"><b>Comment faire ?</b> Cliquez ci-dessous, puis dans la page Tampermonkey qui va s'afficher, cliquez sur <b>« Mettre à jour »</b> pour confirmer, Après la mise à jour, revenez sur l'onglet Dynacad si nécessaire pour terminer l'installation. La page s'actualisera automatiquement et l'outil se rouvrira.</div><button type="button" style="width:100%;padding:11px;background:#a96508;color:white;border:0;border-radius:9px;font-weight:800;font-size:14px;cursor:pointer">⬇ Mettre à jour maintenant</button></div>
@@ -650,6 +650,106 @@ function stat(event) {
     svg.setAttribute("viewBox","0 0 "+w+" 116");svg.innerHTML='<rect width="100%" height="100%" fill="#fff"/>'+bars+'<text x="'+(w/2)+'" y="110" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" fill="#000">'+escapeHtml(ean)+'</text>';msg.style.display="none";svg.style.display="block";
   }
 
+
+  // Lecteur EAN local : aucun réseau, aucune image envoyée. Utilisé uniquement
+  // quand BarcodeDetector ne fournit pas de lecteur EAN/UPC utilisable.
+  const dpEANPatterns=["3211","2221","2122","1411","1132","1231","1114","1312","1213","3112"];
+  const dpEANParity=["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"];
+  function dpEANChecksum(s){
+    if(!/^(?:\d{8}|\d{13})$/.test(s))return false;
+    let sum=0;for(let i=s.length-2,w=3;i>=0;i--,w=4-w)sum+=Number(s[i])*w;
+    return (10-sum%10)%10===Number(s[s.length-1]);
+  }
+  function dpEANPatternError(runs,i,pattern,module){
+    let total=0;for(let j=0;j<pattern.length;j++)total+=runs[i+j]||0;
+    const unit=total/pattern.reduce((a,b)=>a+b,0);
+    if(!unit||unit<module*.60||unit>module*1.55)return Infinity;
+    let error=0;for(let j=0;j<pattern.length;j++){
+      const e=Math.abs(runs[i+j]/unit-pattern[j]);if(e>.72)return Infinity;error+=e;
+    }
+    return error/pattern.length;
+  }
+  function dpEANReadDigit(runs,i,module,allowG){
+    let best=null,second=Infinity;
+    for(let d=0;d<10;d++){
+      const l=dpEANPatterns[d].split("").map(Number);
+      for(const type of allowG?["L","G"]:["L"]){
+        const err=dpEANPatternError(runs,i,type==="G"?l.slice().reverse():l,module);
+        if(err<(best?.err??Infinity)){second=best?.err??Infinity;best={d,type,err}}else if(err<second)second=err;
+      }
+    }
+    return best&&best.err<=.40&&second-best.err>.035?best:null;
+  }
+  function dpEANDecodeRuns(runs,firstDark){
+    for(let i=0;i<runs.length-43;i++){
+      if(((i%2===0)!==firstDark))continue;
+      const module=(runs[i]+runs[i+1]+runs[i+2])/3;
+      if(module<.85||dpEANPatternError(runs,i,[1,1,1],module)>.30)continue;
+      if(i===0||runs[i-1]<module*3)continue;
+      for(const count of [6,4]){
+        const mid=i+3+count*4,end=mid+5+count*4;
+        if(end+3>=runs.length||runs[end+3]<module*3||dpEANPatternError(runs,mid,[1,1,1,1,1],module)>.30||dpEANPatternError(runs,end,[1,1,1],module)>.30)continue;
+        let left="",right="",parity="",valid=true;
+        for(let j=0;j<count;j++){
+          const a=dpEANReadDigit(runs,i+3+j*4,module,count===6),b=dpEANReadDigit(runs,mid+5+j*4,module,false);
+          if(!a||!b){valid=false;break}
+          left+=a.d;right+=b.d;parity+=a.type;
+        }
+        if(!valid)continue;
+        const prefix=count===6?dpEANParity.indexOf(parity):"";
+        if(prefix===-1)continue;
+        const code=String(prefix)+left+right;
+        if(dpEANChecksum(code))return code;
+      }
+    }
+    return null;
+  }
+  function dpEANDecodeLine(values){
+    let lo=255,hi=0;for(const v of values){if(v<lo)lo=v;if(v>hi)hi=v;}
+    if(hi-lo<45)return null;
+    // Plusieurs seuils pour les éclairages et impressions variables.
+    for(const fraction of [.5,.4,.6]){
+      const threshold=lo+(hi-lo)*fraction;
+      let dark=values[0]<threshold,firstDark=dark,n=0;const runs=[];
+      for(const v of values){const b=v<threshold;if(b===dark)n++;else{runs.push(n);n=1;dark=b}}runs.push(n);
+      const hit=dpEANDecodeRuns(runs,firstDark)||dpEANDecodeRuns(runs.slice().reverse(),dark);
+      if(hit)return hit;
+    }
+    return null;
+  }
+  function dpEANLocalDetector(){
+    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+    if(!ctx)throw new Error("Lecteur de codes-barres indisponible.");
+    return {async detect(source){
+      const w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height;
+      if(!w||!h)return [];
+      const scale=Math.min(1,1440/Math.max(w,h)),cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
+      if(canvas.width!==cw)canvas.width=cw;if(canvas.height!==ch)canvas.height=ch;
+      ctx.drawImage(source,0,0,cw,ch);const rgba=ctx.getImageData(0,0,cw,ch).data;
+      const gray=new Uint8Array(cw*ch);
+      for(let j=0,k=0;j<gray.length;j++,k+=4)gray[j]=(rgba[k]*77+rgba[k+1]*150+rgba[k+2]*29)>>8;
+      const votes=new Map();
+      const vote=hit=>{if(!hit)return false;const n=(votes.get(hit)||0)+1;votes.set(hit,n);return n>=2};
+      for(const f of [.50,.45,.55,.40,.60,.35,.65,.30,.70,.25,.75,.20,.80,.15,.85]){
+        const y=Math.min(ch-1,Math.floor(ch*f)),x=Math.min(cw-1,Math.floor(cw*f));
+        const horizontal=gray.subarray(y*cw,(y+1)*cw),vertical=new Uint8Array(ch);
+        for(let j=0;j<ch;j++)vertical[j]=gray[j*cw+x];
+        for(const line of [horizontal,vertical]){const hit=dpEANDecodeLine(line);if(vote(hit))return [{rawValue:hit}]}
+      }
+      return [];
+    }};
+  }
+  async function dpCreateBarcodeDetector(){
+    if(typeof window.BarcodeDetector==="function"){
+      try{
+        const supported=await window.BarcodeDetector.getSupportedFormats();
+        const formats=["ean_13","ean_8","upc_a","upc_e"].filter(f=>supported.includes(f));
+        if(formats.length)return new window.BarcodeDetector({formats});
+      }catch(_){}
+    }
+    return dpEANLocalDetector();
+  }
+
   let cameraStream = null;
   let scanTimer = null;
   let torchOn = false;
@@ -674,20 +774,12 @@ function stat(event) {
 
   async function scanPhoto(file) {
     const status=document.getElementById("dp-status");
-    if(!("BarcodeDetector" in window)){
-      status.style.color="#b00020";
-      status.textContent="⚠ Lecture des photos non prise en charge par ce navigateur.";
-      return;
-    }
     stopScanner();
     status.style.color="#687386";
     status.textContent="Analyse du code-barres sur la photo…";
     let bitmap=null,url=null;
     try {
-      const supported=await BarcodeDetector.getSupportedFormats();
-      const formats=["ean_13","ean_8","upc_a","upc_e"].filter(x=>supported.includes(x));
-      if(!formats.length)throw new Error("Format EAN/UPC non pris en charge.");
-      const detector=new BarcodeDetector({formats});
+      const detector=await dpCreateBarcodeDetector();
       let source,width,height;
       if(typeof createImageBitmap==="function")try{bitmap=await createImageBitmap(file)}catch(_){}
       if(bitmap){source=bitmap;width=bitmap.width;height=bitmap.height}
@@ -729,7 +821,7 @@ function stat(event) {
       status.style.color="#b00020";
       status.textContent="⚠ Lecture de photo impossible : "+(err?.message||"image non reconnue");
     }finally{
-      if(bitmap)bitmap.close();
+      if(bitmap&&typeof bitmap.close==="function")bitmap.close();
       if(url)URL.revokeObjectURL(url);
     }
   }
@@ -737,17 +829,12 @@ function stat(event) {
   async function startScanner() {
     const status = document.getElementById("dp-status");
     try {
-      if (!("BarcodeDetector" in window)) {
-        throw new Error("Le scanner automatique n’est pas pris en charge par ce navigateur. La saisie manuelle reste disponible.");
-      }
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error("Accès caméra indisponible dans ce navigateur.");
       }
 
       stopScanner();
-      const supported = await BarcodeDetector.getSupportedFormats();
-      const wanted = ["ean_13", "ean_8", "upc_a", "upc_e"].filter(f => supported.includes(f));
-      const detector = new BarcodeDetector({ formats: wanted.length ? wanted : undefined });
+      const detector = await dpCreateBarcodeDetector();
       cameraStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" } }, audio: false
       });
@@ -786,6 +873,9 @@ function stat(event) {
 
       const video = document.getElementById("dp-video");
       document.getElementById("dp-camera").style.display = "block";
+      video.setAttribute("playsinline","");
+      video.setAttribute("webkit-playsinline","");
+      video.muted=true;
       video.srcObject = cameraStream;
       await video.play();
       status.style.color = "#687386";

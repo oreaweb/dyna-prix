@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.9 |
+| dyna-prix.user.js | 0.9.10 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.2 |
 
@@ -199,3 +199,9 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - Bouton de lancement recréé si le DOM Dynacad est remplacé ; attente du body si nécessaire et vérification au retour pageshow. Marges de zone sûre iOS. Initialisation du flash et lecture de session protégées contre les exceptions de stockage ; télémétrie non bloquante même en cas d'erreur synchrone.
 - Aucun changement des permissions, de la logique métier, de l'API ou du scanner. Le support de BarcodeDetector sous Safari reste à traiter séparément si nécessaire.
 - Tests JS avec DOM simulé : stockage indisponible, body tardif, remplacement du body, absence de doublon et retour pageshow. Test réel iPhone/Android à confirmer ; cause exacte du problème non reproduite.
+
+## 20. Dyna Prix v0.9.10 — scanner compatible Safari / iPhone
+
+- Détection native BarcodeDetector conservée si disponible pour EAN/UPC ; sinon lecteur JavaScript local EAN-13/EAN-8 avec contrôle des clés, recherche sur plusieurs lignes, deux lectures concordantes et prise en charge des orientations horizontale/verticale et inversées. UPC-A peut être lu sous sa forme EAN-13 avec zéro initial ; UPC-E non pris en charge par le secours.
+- Secours utilisé pour la caméra et les photos ; vidéo inline et muette pour Safari. Aucun ajout de bibliothèque externe, aucun envoi d'image. Calcul des prix, stockage et API inchangés.
+- Tests : syntaxe JavaScript, 24 lectures EAN-13 synthétiques à trois tailles dans les deux sens, EAN-8 normal/inversé et image uniforme. Tests caméra et photo réels sur iPhone et non-régression Android à confirmer. Les codes très inclinés, flous ou mal éclairés peuvent nécessiter un meilleur cadrage.
