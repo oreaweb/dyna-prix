@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dyna Prix
 // @namespace    local.dynaprix
-// @version      0.9.8
+// @version      0.9.9
 // @description  Recherche/scan EAN Dynacad et calcule un prix de vente TTC à partir du prix d'achat HT, de la TVA et de la majoration.
 // @match        https://dynacad.carrefour.com/*
 // @updateURL    https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
@@ -47,7 +47,7 @@
   const STATS_URL = "https://npgxpdcedhmouhduphte.supabase.co/rest/v1/dyna_stats_events";
   const STATS_KEY = "sb_publishable_F03AVvc9_J9CiMDzrPKDzQ_wczs5Zfp";
   
-const DYNA_SCRIPT_VERSION="0.9.8";
+const DYNA_SCRIPT_VERSION="0.9.9";
 const DYNA_SCRIPT_URL="https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js";
 function dynaVersionParts(v){return String(v).split(".").map(x=>Number(x)||0)}
 function dynaIsNewer(remote,local){const a=dynaVersionParts(remote),b=dynaVersionParts(local);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)}return false}
@@ -90,11 +90,11 @@ async function dynaCheckUpdate(){
 }
 function statsTerminalId(){const key="dyna|stats_terminal_id";let id=localStorage.getItem(key);if(!id){id=crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(Number(c)^crypto.getRandomValues(new Uint8Array(1))[0]&(15>>Number(c)/4)).toString(16));localStorage.setItem(key,id)}return id}
 function stat(event) {
-    fetch(STATS_URL, {
+    try { fetch(STATS_URL, {
       method:"POST", mode:"cors", keepalive:true,
       headers:{"apikey":STATS_KEY,"Content-Type":"application/json","Prefer":"return=minimal"},
-      body:JSON.stringify({tool:"prix",event,version:"0.9.8",terminal_id:statsTerminalId()})
-    }).catch(() => {}); // Ne jamais bloquer le calcul de prix.
+      body:JSON.stringify({tool:"prix",event,version:"0.9.9",terminal_id:statsTerminalId()})
+    }).catch(() => {}); } catch (_) {} // Ne jamais bloquer le calcul de prix.
   }
 
   const euro = n => Number(n).toLocaleString("fr-FR", {
@@ -223,9 +223,10 @@ function stat(event) {
   }
 
   function addLauncher() {
-    if (document.getElementById("dynaprix-launcher")) return;
+    if (!document.body || document.getElementById("dynaprix-launcher")) return;
     const b = document.createElement("button");
     b.id = "dynaprix-launcher";
+    b.type = "button";
     b.textContent = "🛒 Dyna Prix";
     Object.assign(b.style, {
       position:"fixed", right:"18px", bottom:"18px", zIndex:"999998",
@@ -233,6 +234,8 @@ function stat(event) {
       background:"#1769e0", color:"#fff", fontWeight:"800",
       fontSize:"20px", boxShadow:"0 5px 20px rgba(0,0,0,.25)", cursor:"pointer"
     });
+    b.style.setProperty("bottom", "calc(18px + env(safe-area-inset-bottom, 0px))");
+    b.style.setProperty("right", "calc(18px + env(safe-area-inset-right, 0px))");
     b.onclick = openApp;
     document.body.appendChild(b);
   }
@@ -262,7 +265,7 @@ function stat(event) {
       <style>#dp-shell.dp-compact #dp-scan{display:none!important}#dp-other-actions>summary{display:none;cursor:pointer}#dp-shell.dp-compact #dp-other-actions>summary{display:block;list-style:none}#dp-other-actions>summary::-webkit-details-marker{display:none}#dp-other-actions[open]>summary .dp-other-arrow{transform:rotate(180deg)}#dp-shell.dp-compact #dp-result>hr{margin:6px 0!important}#dp-shell.dp-compact #dp-label{margin-bottom:5px!important}#dp-shell.dp-compact #dp-result .dp-proposed{margin-top:7px!important;padding-top:7px!important;padding-bottom:7px!important}#dp-shell.dp-compact #dp-status{margin-top:4px!important}</style>
       <div id="dp-panel" style="flex:1;min-height:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 16px 8px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.8 • 29/11/2026 17h00 <span id="dp-site-ean"></span></span></div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.9 • 10/12/2026 <span id="dp-site-ean"></span></span></div>
           <button id="dp-close" style="border:0;background:none;font-size:22px;cursor:pointer">✕</button>
         </div>
         <div id="dp-update-banner" style="display:none;margin:9px 0 12px;padding:12px;background:#fff4df;border:1px solid #edc875;border-radius:11px;color:#6e4700;font-size:13px"><div style="font-weight:800;font-size:14px">🔄 Nouvelle version disponible</div><div style="margin:5px 0 10px">Version <b data-new-version></b> disponible. Vous pouvez continuer à utiliser l'outil en attendant.</div><div style="margin:0 0 10px;padding:9px;background:#fffaf0;border-radius:7px;line-height:1.5"><b>Comment faire ?</b> Cliquez ci-dessous, puis dans la page Tampermonkey qui va s'afficher, cliquez sur <b>« Mettre à jour »</b> pour confirmer, Après la mise à jour, revenez sur l'onglet Dynacad si nécessaire pour terminer l'installation. La page s'actualisera automatiquement et l'outil se rouvrira.</div><button type="button" style="width:100%;padding:11px;background:#a96508;color:white;border:0;border-radius:9px;font-weight:800;font-size:14px;cursor:pointer">⬇ Mettre à jour maintenant</button></div>
@@ -649,7 +652,8 @@ function stat(event) {
 
   let cameraStream = null;
   let scanTimer = null;
-  let torchOn = localStorage.getItem(STORAGE_TORCH) === "1";
+  let torchOn = false;
+  try { torchOn = localStorage.getItem(STORAGE_TORCH) === "1"; } catch (_) {}
   let torchTrack = null;
 
   function stopScanner() {
@@ -1443,8 +1447,15 @@ function stat(event) {
     }
   }
 
+  // Safari / navigation SPA : le corps de page peut être remplacé après injection.
   addLauncher();
-  if(sessionStorage.getItem(UPDATE_RESTORE_KEY)){setTimeout(()=>restoreUpdateState(),700)}
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", addLauncher, {once:true});
+  window.addEventListener("pageshow", addLauncher);
+  const launcherObserver = new MutationObserver(() => {
+    if (!document.getElementById("dynaprix-launcher")) addLauncher();
+  });
+  launcherObserver.observe(document.documentElement, {childList:true, subtree:true});
+  try { if(sessionStorage.getItem(UPDATE_RESTORE_KEY)){setTimeout(()=>restoreUpdateState(),700)} } catch (_) {}
   try {
     const recovery = JSON.parse(sessionStorage.getItem(STORAGE_RECOVERY) || "null");
     if (recovery?.query && recovery.reloaded === true && Date.now() - Number(recovery.time || 0) < 120000) {

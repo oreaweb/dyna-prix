@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.8 |
+| dyna-prix.user.js | 0.9.9 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.2 |
 
@@ -193,3 +193,9 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - Conservation du hash existant pour l’association, et copie chiffrée dans Supabase Vault lors de la création/du renouvellement. RPC admin_reveal_code exclusivement via l’Edge Function après vérification de l’identité administrateur ; aucun accès direct anon/authenticated à la RPC ou au Vault. Migration 20261129160346_dyna_cash_reveal_association_code.sql. API v4.
 - Codes antérieurs irrécupérables : modifier/ressaisir une fois le code ; les terminaux associés restent actifs. Dyna Prix v0.9.8 et Réception inchangés.
 - Tests SQL sous service_role, transaction annulée : création, réaffichage, renouvellement, maintien du jeton, cas ancien, permissions. Syntaxe JS vérifiée. Test navigateur à confirmer.
+
+## 19. Dyna Prix v0.9.9 — robustesse du lancement Safari / iOS
+
+- Bouton de lancement recréé si le DOM Dynacad est remplacé ; attente du body si nécessaire et vérification au retour pageshow. Marges de zone sûre iOS. Initialisation du flash et lecture de session protégées contre les exceptions de stockage ; télémétrie non bloquante même en cas d'erreur synchrone.
+- Aucun changement des permissions, de la logique métier, de l'API ou du scanner. Le support de BarcodeDetector sous Safari reste à traiter séparément si nécessaire.
+- Tests JS avec DOM simulé : stockage indisponible, body tardif, remplacement du body, absence de doublon et retour pageshow. Test réel iPhone/Android à confirmer ; cause exacte du problème non reproduite.
