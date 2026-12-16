@@ -205,3 +205,10 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - Détection native BarcodeDetector conservée si disponible pour EAN/UPC ; sinon lecteur JavaScript local EAN-13/EAN-8 avec contrôle des clés, recherche sur plusieurs lignes, deux lectures concordantes et prise en charge des orientations horizontale/verticale et inversées. UPC-A peut être lu sous sa forme EAN-13 avec zéro initial ; UPC-E non pris en charge par le secours.
 - Secours utilisé pour la caméra et les photos ; vidéo inline et muette pour Safari. Aucun ajout de bibliothèque externe, aucun envoi d'image. Calcul des prix, stockage et API inchangés.
 - Tests : syntaxe JavaScript, 24 lectures EAN-13 synthétiques à trois tailles dans les deux sens, EAN-8 normal/inversé et image uniforme. Tests caméra et photo réels sur iPhone et non-régression Android à confirmer. Les codes très inclinés, flous ou mal éclairés peuvent nécessiter un meilleur cadrage.
+
+## Surveillance Supabase — 16/12/2026
+
+- Workflow `.github/workflows/supabase-healthcheck.yml` : deux contrôles quotidiens à 8h et 20h (Europe/Paris), lancement manuel possible, test au push du workflow.
+- RPC `dyna_healthcheck()` en lecture seule, SECURITY INVOKER, sans données métier ni événements statistiques. Clé publiable existante uniquement ; aucune clé privilégiée. Migration `20261216183102_dyna_healthcheck_read_only.sql`.
+- Le contrôle vérifie la réponse HTTPS de PostgREST et l’exécution SQL. Ne garantit pas l’absence de mise en veille, ni la disponibilité de Google OAuth. GitHub peut désactiver les tâches planifiées d’un dépôt public après 60 jours sans activité.
+- Versions des outils inchangées.
