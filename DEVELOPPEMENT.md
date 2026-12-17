@@ -14,7 +14,7 @@ Ce fichier est un point de départ pour toute nouvelle conversation de développ
 
 | Fichier | Version constatée au 28/11/2026 |
 | --- | --- |
-| dyna-prix.user.js | 0.9.10 |
+| dyna-prix.user.js | 0.9.11 |
 | dyna-reception.user.js | 0.4.22 |
 | stats/app.js | 0.7.2 |
 
@@ -212,3 +212,9 @@ Ne pas demander à l'utilisateur de recopier le code si le dépôt est accessibl
 - RPC `dyna_healthcheck()` en lecture seule, SECURITY INVOKER, sans données métier ni événements statistiques. Clé publiable existante uniquement ; aucune clé privilégiée. Migration `20261216183102_dyna_healthcheck_read_only.sql`.
 - Le contrôle vérifie la réponse HTTPS de PostgREST et l’exécution SQL. Ne garantit pas l’absence de mise en veille, ni la disponibilité de Google OAuth. GitHub peut désactiver les tâches planifiées d’un dépôt public après 60 jours sans activité.
 - Versions des outils inchangées.
+
+## Dyna Prix v0.9.11 — majoration par défaut configurable (17/12/2026)
+
+- Paramètres : champ de majoration par défaut, bouton Enregistrer et retour au taux automatique. Le mode automatique applique 35 % jusqu'au 06/01/2027 inclus et 37 % dès le 07/01/2027 à 00h00, heure de Paris. Un taux personnalisé reste prioritaire jusqu'au retour au mode automatique.
+- Chaque produit consulté repart du taux par défaut. Les boutons de majoration et la saisie dans la fiche produit ne modifient plus le réglage permanent. L'ancien taux ponctuel stocké localement est ignoré ; les autres préférences sont conservées. Le taux s'applique à l'ouverture, à chaque produit et lors de l'enregistrement du réglage, sans modification automatique d'un prix caisse existant. Restauration après mise à jour : conservation d'une majoration ponctuelle explicitement identifiée pour le produit restauré.
+- Formule de prix, scanner, historique caisse et API inchangés. Tests de syntaxe et 10 cas de calcul du taux (avant/après minuit, personnalisé, zéro, décimales, valeurs invalides). Test réel Dynacad à confirmer.

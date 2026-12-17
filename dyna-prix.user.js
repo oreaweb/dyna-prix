@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dyna Prix
 // @namespace    local.dynaprix
-// @version      0.9.10
+// @version      0.9.11
 // @description  Recherche/scan EAN Dynacad et calcule un prix de vente TTC à partir du prix d'achat HT, de la TVA et de la majoration.
 // @match        https://dynacad.carrefour.com/*
 // @updateURL    https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js
@@ -20,7 +20,7 @@
     if(!panel||panel.style.display==="none")return;
     const query=document.getElementById("dp-ean")?.value||"";
     const hasResult=document.getElementById("dp-result")?.style.display==="block";
-    sessionStorage.setItem(UPDATE_RESTORE_KEY,JSON.stringify({time:Date.now(),query,hasResult,margin:document.getElementById("dp-margin")?.value||"",scroll:document.getElementById("dp-panel")?.scrollTop||0}));
+    sessionStorage.setItem(UPDATE_RESTORE_KEY,JSON.stringify({time:Date.now(),query,hasResult,margin:document.getElementById("dp-margin")?.value||"",marginOverride:hasResult&&Number(document.getElementById("dp-margin")?.value)!==defaultMargin(),scroll:document.getElementById("dp-panel")?.scrollTop||0}));
   }
   async function restoreUpdateState(){
     let state;try{state=JSON.parse(sessionStorage.getItem(UPDATE_RESTORE_KEY)||"null")}catch(_){}
@@ -31,13 +31,14 @@
     if(!input)return;
     input.value=state.query||"";
     input.dispatchEvent(new Event("input",{bubbles:true}));
-    if(state.margin){const margin=document.getElementById("dp-margin");margin.value=state.margin;margin.dispatchEvent(new Event("input",{bubbles:true}))}
-    if(state.hasResult&&state.query){try{await searchProduct()}catch(_){}}
+    if(state.hasResult&&state.query){
+      const restoredMargin=state.marginOverride===true&&typeof state.margin==="string"&&state.margin.trim()!==""?Number(state.margin):undefined;
+      try{await searchProduct({restoredMargin})}catch(_){}
+    }
     const panel=document.getElementById("dp-panel");
     if(panel)panel.scrollTop=state.scroll||0;
   }
 
-  const STORAGE_MARGIN = "dynaprix-margin";
   const STORAGE_HISTORY = "dynaprix-history";
   const STORAGE_SETTINGS = "dynaprix-settings";
   const STORAGE_TORCH = "dynaprix-torch";
@@ -47,7 +48,7 @@
   const STATS_URL = "https://npgxpdcedhmouhduphte.supabase.co/rest/v1/dyna_stats_events";
   const STATS_KEY = "sb_publishable_F03AVvc9_J9CiMDzrPKDzQ_wczs5Zfp";
   
-const DYNA_SCRIPT_VERSION="0.9.10";
+const DYNA_SCRIPT_VERSION="0.9.11";
 const DYNA_SCRIPT_URL="https://raw.githubusercontent.com/oreaweb/dyna-prix/main/dyna-prix.user.js";
 function dynaVersionParts(v){return String(v).split(".").map(x=>Number(x)||0)}
 function dynaIsNewer(remote,local){const a=dynaVersionParts(remote),b=dynaVersionParts(local);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0)}return false}
@@ -93,7 +94,7 @@ function stat(event) {
     try { fetch(STATS_URL, {
       method:"POST", mode:"cors", keepalive:true,
       headers:{"apikey":STATS_KEY,"Content-Type":"application/json","Prefer":"return=minimal"},
-      body:JSON.stringify({tool:"prix",event,version:"0.9.10",terminal_id:statsTerminalId()})
+      body:JSON.stringify({tool:"prix",event,version:"0.9.11",terminal_id:statsTerminalId()})
     }).catch(() => {}); } catch (_) {} // Ne jamais bloquer le calcul de prix.
   }
 
@@ -120,9 +121,24 @@ function stat(event) {
   }
 
   function getSettings() {
-    const defaults = { vibration:true, sound:false, history:true, dlcControl:false, diagnostic:false, rounding:"none", quickCopy:false };
+    const defaults = { vibration:true, sound:false, history:true, dlcControl:false, diagnostic:false, rounding:"none", quickCopy:false, defaultMargin:null };
     try { return {...defaults, ...JSON.parse(localStorage.getItem(STORAGE_SETTINGS) || "{}")}; }
     catch (_) { return defaults; }
+  }
+
+  // Le calendrier standard bascule à minuit en France métropolitaine.
+  const DEFAULT_MARGIN_CHANGE_AT = Date.parse("2027-01-07T00:00:00+01:00");
+  function standardMargin(now = Date.now()) {
+    return now >= DEFAULT_MARGIN_CHANGE_AT ? 37 : 35;
+  }
+  function validMargin(value) {
+    return typeof value === "number" && Number.isFinite(value) && value >= 0;
+  }
+  function resolveDefaultMargin(settings, now = Date.now()) {
+    return validMargin(settings.defaultMargin) ? settings.defaultMargin : standardMargin(now);
+  }
+  function defaultMargin() {
+    return resolveDefaultMargin(getSettings());
   }
 
   function saveSettings(settings) {
@@ -265,7 +281,7 @@ function stat(event) {
       <style>#dp-shell.dp-compact #dp-scan{display:none!important}#dp-other-actions>summary{display:none;cursor:pointer}#dp-shell.dp-compact #dp-other-actions>summary{display:block;list-style:none}#dp-other-actions>summary::-webkit-details-marker{display:none}#dp-other-actions[open]>summary .dp-other-arrow{transform:rotate(180deg)}#dp-shell.dp-compact #dp-result>hr{margin:6px 0!important}#dp-shell.dp-compact #dp-label{margin-bottom:5px!important}#dp-shell.dp-compact #dp-result .dp-proposed{margin-top:7px!important;padding-top:7px!important;padding-bottom:7px!important}#dp-shell.dp-compact #dp-status{margin-top:4px!important}</style>
       <div id="dp-panel" style="flex:1;min-height:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 16px 8px">
         <div style="display:flex;justify-content:space-between;align-items:center">
-          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.10 • 10/12/2026 <span id="dp-site-ean"></span></span></div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🛒 Dyna Prix</h2><span style="font-size:11px;color:#8a94a6;font-weight:normal">v0.9.11 • 17/12/2026 19h47 <span id="dp-site-ean"></span></span></div>
           <button id="dp-close" style="border:0;background:none;font-size:22px;cursor:pointer">✕</button>
         </div>
         <div id="dp-update-banner" style="display:none;margin:9px 0 12px;padding:12px;background:#fff4df;border:1px solid #edc875;border-radius:11px;color:#6e4700;font-size:13px"><div style="font-weight:800;font-size:14px">🔄 Nouvelle version disponible</div><div style="margin:5px 0 10px">Version <b data-new-version></b> disponible. Vous pouvez continuer à utiliser l'outil en attendant.</div><div style="margin:0 0 10px;padding:9px;background:#fffaf0;border-radius:7px;line-height:1.5"><b>Comment faire ?</b> Cliquez ci-dessous, puis dans la page Tampermonkey qui va s'afficher, cliquez sur <b>« Mettre à jour »</b> pour confirmer, Après la mise à jour, revenez sur l'onglet Dynacad si nécessaire pour terminer l'installation. La page s'actualisera automatiquement et l'outil se rouvrira.</div><button type="button" style="width:100%;padding:11px;background:#a96508;color:white;border:0;border-radius:9px;font-weight:800;font-size:14px;cursor:pointer">⬇ Mettre à jour maintenant</button></div>
@@ -385,6 +401,17 @@ function stat(event) {
         <details id="dp-settings" style="margin-top:12px;border-top:1px solid #ddd;padding-top:10px">
           <summary style="font-weight:bold;cursor:pointer">⚙️ Paramètres</summary>
           <div style="display:grid;gap:8px;margin-top:9px;font-size:14px">
+            <div style="background:#f3f6fa;padding:10px;border-radius:9px">
+              <label for="dp-set-default-margin"><b>Majoration par défaut (%)</b></label>
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:6px">
+                <input id="dp-set-default-margin" type="number" min="0" step="any" inputmode="decimal" style="width:85px;box-sizing:border-box;padding:8px;font-size:16px;border:1px solid #bbb;border-radius:8px">
+                <b>%</b>
+                <button id="dp-set-margin-save" type="button" style="padding:8px 10px;border:1px solid #aeb9c9;border-radius:8px;background:white;font-weight:bold">Enregistrer</button>
+              </div>
+              <div id="dp-set-margin-info" role="status" style="margin-top:6px;font-size:12px;color:#687386"></div>
+              <button id="dp-set-margin-auto" type="button" style="margin-top:7px;padding:7px 9px;border:1px solid #aeb9c9;border-radius:7px;background:white">Rétablir le taux automatique</button>
+              <div style="font-size:12px;color:#687386;margin-top:5px">Automatique : 35 % jusqu'au 06/01/2027, puis 37 % dès le 07/01/2027. Une modification ponctuelle sur un article n'affecte pas le taux par défaut.</div>
+            </div>
             <label><input id="dp-set-vibration" type="checkbox"> Vibration après scan</label>
             <label><input id="dp-set-sound" type="checkbox"> Bip après scan</label>
             <label><input id="dp-set-history" type="checkbox"> Conserver l'historique</label>
@@ -453,7 +480,7 @@ function stat(event) {
     } catch (_) { siteLabel.textContent = "(site non détecté)"; }
 
     const margin = document.getElementById("dp-margin");
-    margin.value = localStorage.getItem(STORAGE_MARGIN) || "35";
+    margin.value = String(defaultMargin());
 
     document.getElementById("dp-close").onclick = () => { stopScanner(); app.style.display = "none"; };
     document.getElementById("dp-search").onclick = searchProduct;
@@ -497,13 +524,11 @@ function stat(event) {
       if (e.key === "Enter") searchProduct();
     });
     margin.addEventListener("input", () => {
-      localStorage.setItem(STORAGE_MARGIN, margin.value);
       calculate();
     });
     const changeMargin = delta => {
       const current = Number(margin.value) || 0;
       margin.value = Math.max(0, current + delta);
-      localStorage.setItem(STORAGE_MARGIN, margin.value);
       calculate();
     };
     document.getElementById("dp-margin-minus5").onclick = () => changeMargin(-5);
@@ -537,6 +562,43 @@ function stat(event) {
     };
 
     const settings = getSettings();
+    const marginDefaultInput = document.getElementById("dp-set-default-margin");
+    const marginDefaultInfo = document.getElementById("dp-set-margin-info");
+    const renderMarginSetting = () => {
+      const current = getSettings(), automatic = !validMargin(current.defaultMargin);
+      marginDefaultInput.value = String(resolveDefaultMargin(current));
+      marginDefaultInfo.textContent = automatic ? "Taux automatique actif." : "Taux personnalisé actif (prioritaire sur le calendrier).";
+      marginDefaultInfo.style.color = "#687386";
+    };
+    const applyMarginSetting = value => {
+      try {
+        saveSettings({...getSettings(), defaultMargin:value});
+        margin.value = String(defaultMargin());
+        calculate();
+        renderMarginSetting();
+        marginDefaultInfo.textContent += " Enregistré.";
+      } catch (_) {
+        marginDefaultInfo.textContent = "Impossible d'enregistrer le réglage.";
+        marginDefaultInfo.style.color = "#b00020";
+      }
+    };
+    document.getElementById("dp-set-margin-save").onclick = () => {
+      const value = marginDefaultInput.valueAsNumber;
+      if (!validMargin(value)) {
+        marginDefaultInfo.textContent = "Saisissez un taux positif ou nul.";
+        marginDefaultInfo.style.color = "#b00020";
+        return;
+      }
+      applyMarginSetting(value);
+    };
+    document.getElementById("dp-set-margin-auto").onclick = () => applyMarginSetting(null);
+    marginDefaultInput.addEventListener("keydown", e => {
+      if(e.key==="Enter"){e.preventDefault();document.getElementById("dp-set-margin-save").click()}
+    });
+    document.getElementById("dp-settings").addEventListener("toggle", e => {
+      if(e.currentTarget.open)renderMarginSetting();
+    });
+    renderMarginSetting();
     const vib = document.getElementById("dp-set-vibration");
     const snd = document.getElementById("dp-set-sound");
     const hist = document.getElementById("dp-set-history");
@@ -557,7 +619,7 @@ function stat(event) {
     diagTools.style.display = settings.diagnostic ? "block" : "none";
     diagLog.value = diagnosticText();
     [vib, snd, hist, dlcSet, diagSet, roundingSet, quickCopySet].forEach(el => el.addEventListener("change", () => {
-      saveSettings({vibration:vib.checked, sound:snd.checked, history:hist.checked, dlcControl:dlcSet.checked, diagnostic:diagSet.checked, rounding:roundingSet.value, quickCopy:quickCopySet.checked});
+      saveSettings({...getSettings(), vibration:vib.checked, sound:snd.checked, history:hist.checked, dlcControl:dlcSet.checked, diagnostic:diagSet.checked, rounding:roundingSet.value, quickCopy:quickCopySet.checked});
       document.getElementById("dp-copy-actions").style.display = quickCopySet.checked ? "flex" : "none";
       calculate();
       diagTools.style.display = diagSet.checked ? "block" : "none";
@@ -1399,8 +1461,9 @@ function stat(event) {
     if(p){const button=cashEl("dp-cash-verify");button.style.marginTop="7px";button.onclick=()=>{if(confirm("Confirmer que le prix réellement constaté en caisse est toujours "+euro(p.price_ttc)+" ?"))save("verify")}}
   }
 
-  function displayProduct(p, ean, token) {
+  function displayProduct(p, ean, token, restoredMargin) {
     product = p;
+    document.getElementById("dp-margin").value = String(validMargin(restoredMargin) ? restoredMargin : defaultMargin());
     const brand = product.brandDesc || product.brand || "";
     document.getElementById("dp-label").textContent = (brand ? brand + " • " : "") + (product.label || "Produit");
     document.getElementById("dp-purchase").textContent = euro(product.purchasePrice);
@@ -1440,7 +1503,7 @@ function stat(event) {
     }
   }
 
-  async function searchProduct() {
+  async function searchProduct(options = {}) {
     const status = document.getElementById("dp-status"), result = document.getElementById("dp-result"), results = document.getElementById("dp-search-results");
     const query = document.getElementById("dp-ean").value.trim(), isEan = /^\d{8,14}$/.test(query);
     status.style.color = "#687386"; status.style.fontWeight = "normal"; status.textContent = "Recherche en cours…"; result.style.display = "none"; results.style.display = "none";
@@ -1468,7 +1531,7 @@ function stat(event) {
       const data = await r.json();
       if (!data.data?.length) { stat("search_empty"); throw new Error("Aucun produit trouvé."); }
       if (isEan) {
-        displayProduct(data.data[0], query, token); status.textContent = "✓ Produit trouvé"; status.style.color = "green"; return;
+        displayProduct(data.data[0], query, token, options.restoredMargin); status.textContent = "✓ Produit trouvé"; status.style.color = "green"; return;
       }
       const list = [], seen = new Set();
       for (const p of data.data) { const key = String(p.ean || ""); if (key && !seen.has(key)) { seen.add(key); list.push(p); } }
